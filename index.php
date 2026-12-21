@@ -36,8 +36,8 @@
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<title>Amaclone — La galerie</title>
-	<meta name="description" content="Amaclone : une sélection d'objets d'exception, présentés comme dans une galerie.">
+	<title>Volta — High-tech neuf et reconditionné</title>
+	<meta name="description" content="Volta : smartphones, ordinateurs, audio, TV et gaming, neufs ou reconditionnés et garantis. Livraison rapide, paiement Mobile Money.">
 	<link rel="icon" href="assets/images/fav.png">
 	<link rel="preconnect" href="https://fonts.googleapis.com">
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -53,11 +53,11 @@
 	<!-- ═════════ En-tête ═════════ -->
 	<header class="entete" id="entete">
 		<nav class="entete__nav" aria-label="Navigation principale">
-			<a href="#catalogue" class="lien-nav">La galerie</a>
-			<a href="#univers" class="lien-nav">Univers</a>
-			<a href="#services" class="lien-nav">Services</a>
+			<a href="#catalogue" class="lien-nav">Boutique</a>
+			<a href="#univers" class="lien-nav">Rayons</a>
+			<a href="#services" class="lien-nav">Garanties</a>
 		</nav>
-		<a href="index.php" class="logo" aria-label="Amaclone, accueil">AMACLONE</a>
+		<a href="index.php" class="logo" aria-label="Volta, accueil">VOLTA</a>
 		<div class="entete__actions">
 			<button type="button" class="bouton-icone" id="ouvrir-recherche" aria-label="Rechercher">
 				<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
@@ -120,23 +120,23 @@
 			<div class="hero__lueur" aria-hidden="true"></div>
 
 			<div class="hero__contenu">
-				<p class="surtitre entree" style="--d: .25s"><span class="surtitre__trait"></span>Collection Prestige <?= date('Y') + 1 ?></p>
+				<p class="surtitre entree" style="--d: .25s"><span class="surtitre__trait"></span>Nouveautés <?= date('Y') + 1 ?> · Garantie 12 mois</p>
 				<h1 class="hero__titre" id="titre-hero">
-					<span class="ligne"><span style="--d: .35s">Le catalogue,</span></span>
-					<span class="ligne"><span style="--d: .5s">comme une</span></span>
-					<span class="ligne"><span style="--d: .65s"><em>galerie.</em></span></span>
+					<span class="ligne"><span style="--d: .35s">La tech</span></span>
+					<span class="ligne"><span style="--d: .5s">qui vous suit,</span></span>
+					<span class="ligne"><span style="--d: .65s"><em>garantie.</em></span></span>
 				</h1>
-				<p class="hero__texte entree" style="--d: .9s">Chaque pièce exposée comme une œuvre. Parcourez nos <?= count($categories) ?> univers et laissez-vous guider par ce qui vous attire.</p>
+				<p class="hero__texte entree" style="--d: .9s">Smartphones, ordinateurs, audio, TV et gaming : chaque appareil est testé avant de partir chez vous. Parcourez nos <?= count($categories) ?> rayons, en neuf ou en reconditionné.</p>
 				<div class="hero__actions entree" style="--d: 1.05s">
-					<a href="#catalogue" class="bouton-or">Entrer dans la galerie
+					<a href="#catalogue" class="bouton-or">Voir les appareils
 						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
 					</a>
 					<a href="customer_registration.php" class="lien-souligne">Créer un compte</a>
 				</div>
 				<dl class="chiffres entree" style="--d: 1.25s">
-					<div><dt>Pièces exposées</dt><dd><?= str_pad(count($produits), 2, '0', STR_PAD_LEFT) ?></dd></div>
-					<div><dt>Univers</dt><dd><?= str_pad(count($categories), 2, '0', STR_PAD_LEFT) ?></dd></div>
-					<div><dt>Maisons</dt><dd><?= str_pad(count($marques), 2, '0', STR_PAD_LEFT) ?></dd></div>
+					<div><dt>Appareils en stock</dt><dd><?= str_pad(count($produits), 2, '0', STR_PAD_LEFT) ?></dd></div>
+					<div><dt>Rayons</dt><dd><?= str_pad(count($categories), 2, '0', STR_PAD_LEFT) ?></dd></div>
+					<div><dt>Marques</dt><dd><?= str_pad(count($marques), 2, '0', STR_PAD_LEFT) ?></dd></div>
 				</dl>
 			</div>
 
@@ -155,11 +155,11 @@
 			</div>
 		</div>
 
-		<!-- ═════════ Univers ═════════ -->
+		<!-- ═════════ Rayons ═════════ -->
 		<section class="univers" id="univers" aria-labelledby="titre-univers">
 			<div class="section-tete reveal">
-				<p class="surtitre"><span class="surtitre__trait"></span>Nos univers</p>
-				<h2 class="titre-section" id="titre-univers">Six mondes, <em>une même exigence.</em></h2>
+				<p class="surtitre"><span class="surtitre__trait"></span>Nos rayons</p>
+				<h2 class="titre-section" id="titre-univers">Toute la tech, <em>rayon par rayon.</em></h2>
 			</div>
 			<ol class="univers__liste">
 				<?php foreach ($categories as $i => $cat): ?>
@@ -167,7 +167,7 @@
 					<button type="button" class="univers__lien" data-filtre-cat="<?= (int) $cat['id'] ?>">
 						<span class="univers__num">N° 0<?= $i + 1 ?></span>
 						<span class="univers__nom"><?= e($cat['nom']) ?></span>
-						<span class="univers__total"><?= (int) $cat['total'] ?> pièce<?= $cat['total'] > 1 ? 's' : '' ?></span>
+						<span class="univers__total"><?= (int) $cat['total'] ?> appareil<?= $cat['total'] > 1 ? 's' : '' ?></span>
 						<svg class="univers__fleche" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
 					</button>
 				</li>
@@ -179,12 +179,12 @@
 		<section class="galerie" id="catalogue" aria-labelledby="titre-galerie">
 			<div class="galerie__tete reveal">
 				<div>
-					<p class="surtitre"><span class="surtitre__trait"></span>La galerie</p>
-					<h2 class="titre-section" id="titre-galerie">Toutes nos <em>pièces</em></h2>
+					<p class="surtitre"><span class="surtitre__trait"></span>La boutique</p>
+					<h2 class="titre-section" id="titre-galerie">Tous nos <em>appareils</em></h2>
 				</div>
 				<form class="recherche" id="form-recherche" role="search">
-					<label for="q" class="visuellement-cache">Rechercher une pièce</label>
-					<input type="search" id="q" name="q" placeholder="Rechercher une pièce, une maison…" autocomplete="off">
+					<label for="q" class="visuellement-cache">Rechercher un appareil</label>
+					<input type="search" id="q" name="q" placeholder="iPhone, casque, TV 4K, Samsung…" autocomplete="off">
 					<button type="submit" aria-label="Lancer la recherche">
 						<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
 					</button>
@@ -193,14 +193,14 @@
 
 			<div class="galerie__corps">
 				<aside class="filtres reveal" aria-label="Filtres">
-					<h3 class="filtres__titre">Univers</h3>
+					<h3 class="filtres__titre">Rayons</h3>
 					<ul class="filtres__liste" id="filtres-cat">
 						<li><button type="button" class="filtre est-actif" data-cat="" aria-pressed="true">Tout voir</button></li>
 						<?php foreach ($categories as $cat): ?>
 						<li><button type="button" class="filtre" data-cat="<?= (int) $cat['id'] ?>" aria-pressed="false"><?= e($cat['nom']) ?></button></li>
 						<?php endforeach; ?>
 					</ul>
-					<h3 class="filtres__titre">Maisons</h3>
+					<h3 class="filtres__titre">Marques</h3>
 					<ul class="filtres__liste filtres__liste--marques" id="filtres-marque">
 						<li><button type="button" class="filtre est-actif" data-brand="" aria-pressed="true">Toutes</button></li>
 						<?php foreach ($marques as $m): ?>
@@ -231,37 +231,37 @@
 		<!-- ═════════ Services ═════════ -->
 		<section class="services" id="services" aria-labelledby="titre-services">
 			<div class="section-tete reveal">
-				<p class="surtitre"><span class="surtitre__trait"></span>L'expérience</p>
-				<h2 class="titre-section" id="titre-services">Le soin, <em>jusqu'au dernier détail.</em></h2>
+				<p class="surtitre"><span class="surtitre__trait"></span>Nos garanties</p>
+				<h2 class="titre-section" id="titre-services">Acheter de la tech, <em>l'esprit tranquille.</em></h2>
 			</div>
 			<div class="services__grille">
 				<article class="service reveal" style="--i: 0">
 					<span class="service__num">01</span>
-					<h3>Livraison soignée</h3>
-					<p>Chaque commande est préparée à la main et suivie jusqu'à votre porte.</p>
+					<h3>Garantie 12 mois</h3>
+					<p>Neuf ou reconditionné, chaque appareil est testé avant l'envoi et garanti un an, pièces et main-d'œuvre.</p>
 				</article>
 				<article class="service reveal" style="--i: 1">
 					<span class="service__num">02</span>
-					<h3>Emballage signature</h3>
-					<p>Un écrin pensé pour offrir, ou pour se faire plaisir comme on offre.</p>
+					<h3>Livraison en 24 h</h3>
+					<p>À Douala et Yaoundé, livraison sous 24 h. Partout au Cameroun en 48 à 72 h, avec suivi.</p>
 				</article>
 				<article class="service reveal" style="--i: 2">
 					<span class="service__num">03</span>
-					<h3>Paiement serein</h3>
-					<p>Carte bancaire ou Mobile Money, dans un parcours simple et protégé.</p>
+					<h3>Paiement Mobile Money</h3>
+					<p>Orange Money, MTN MoMo ou paiement à la livraison : vous payez comme vous préférez.</p>
 				</article>
 			</div>
 		</section>
 	</main>
 
 	<footer class="pied">
-		<a href="index.php" class="logo">AMACLONE</a>
+		<a href="index.php" class="logo">VOLTA</a>
 		<nav class="pied__liens" aria-label="Liens du pied de page">
-			<a href="#catalogue" class="lien-souligne">La galerie</a>
+			<a href="#catalogue" class="lien-souligne">Boutique</a>
 			<a href="customer_registration.php" class="lien-souligne">Créer un compte</a>
 			<a href="cart.php" class="lien-souligne">Panier</a>
 		</nav>
-		<p class="pied__copie">© <?= date('Y') ?> Amaclone. Tous droits réservés.</p>
+		<p class="pied__copie">© <?= date('Y') ?> Volta. Tous droits réservés.</p>
 	</footer>
 
 	<!-- Aperçu produit -->

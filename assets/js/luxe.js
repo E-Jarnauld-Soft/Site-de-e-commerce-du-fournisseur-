@@ -1,4 +1,4 @@
-// Amaclone — page d'accueil (thème « Ivoire éditorial », voir assets/css/theme.css).
+// Volta — page d'accueil (thème « Ivoire éditorial », voir assets/css/theme.css).
 // JavaScript moderne, sans jQuery ni Bootstrap.
 (function () {
 	'use strict';
@@ -141,6 +141,7 @@
 			<article class="carte" style="--i: ${i}">
 				<button type="button" class="carte__visuel" data-apercu="${p.id}" aria-label="Aperçu : ${echapper(p.titre)}">
 					<img src="${echapper(p.image)}" alt="" loading="lazy">
+					${p.etat === 'reconditionne' ? '<span class="carte__badge">Reconditionné</span>' : ''}
 					<span class="carte__voir">Aperçu</span>
 				</button>
 				<div>
@@ -163,10 +164,10 @@
 		try {
 			const rep = await fetch('api/catalogue.php?' + params, { signal: requeteEnCours.signal });
 			const donnees = await rep.json();
-			resultat.textContent = donnees.total + (donnees.total > 1 ? ' pièces' : ' pièce');
+			resultat.textContent = donnees.total + (donnees.total > 1 ? ' appareils' : ' appareil');
 			grille.innerHTML = donnees.items.length
 				? donnees.items.map(carte).join('')
-				: '<p class="galerie__vide">Aucune pièce ne correspond à votre recherche.</p>';
+				: '<p class="galerie__vide">Aucun appareil ne correspond à votre recherche.</p>';
 			pagination.innerHTML = donnees.pages > 1
 				? Array.from({ length: donnees.pages }, (_, k) => k + 1).map((n) =>
 					`<button type="button" data-page="${n}"${n === donnees.page ? ' aria-current="page"' : ''}>${n}</button>`).join('')
@@ -252,7 +253,7 @@
 			$('#apercu-image').alt = p.titre;
 			$('#apercu-cat').textContent = p.categorie;
 			$('#apercu-titre').textContent = p.titre;
-			$('#apercu-marque').textContent = 'Maison ' + p.marque;
+			$('#apercu-marque').textContent = p.marque + (p.etat === 'reconditionne' ? ' · Reconditionné, testé et garanti 12 mois' : ' · Neuf, garanti 12 mois');
 			$('#apercu-desc').textContent = p.description;
 			$('#apercu-prix').textContent = p.prix_texte;
 			dialogue.showModal();

@@ -14,26 +14,29 @@ function verifier($condition, $message) {
 echo "Catalogue" . PHP_EOL;
 
 $cats = catalogue_categories($conn);
-verifier(count($cats) === 6, "6 univers (catégories)");
-verifier($cats[0]['nom'] === 'Électronique', "les catégories sont traduites en français");
+verifier(count($cats) === 8, "8 univers high-tech");
+verifier($cats[0]['nom'] === 'Smartphones', "le premier univers est « Smartphones »");
 
 $marques = catalogue_marques($conn);
 verifier(count($marques) === 12, "12 marques");
 
 $p1 = catalogue_produits($conn, ['page' => 1]);
-verifier($p1['total'] === 16, "16 produits au total");
+verifier($p1['total'] === 28, "28 produits au total");
 verifier(count($p1['items']) === 9, "9 produits par page");
-verifier($p1['pages'] === 2, "2 pages");
-verifier(count(catalogue_produits($conn, ['page' => 2])['items']) === 7, "7 produits en page 2");
+verifier($p1['pages'] === 4, "4 pages");
+verifier(count(catalogue_produits($conn, ['page' => 4])['items']) === 1, "1 produit en page 4");
 
-$elec = catalogue_produits($conn, ['cat' => 1]);
-verifier($elec['total'] === 6, "6 produits en Électronique");
+$phones = catalogue_produits($conn, ['cat' => 1]);
+verifier($phones['total'] === 7, "7 smartphones");
 
-$apple = catalogue_produits($conn, ['brand' => 3]);
-verifier($apple['total'] === 2, "2 produits Apple");
+$apple = catalogue_produits($conn, ['brand' => 2]);
+verifier($apple['total'] === 5, "5 produits Apple");
 
-$rech = catalogue_produits($conn, ['q' => 'football']);
-verifier($rech['total'] === 2, "la recherche « football » trouve 2 produits");
+$rech = catalogue_produits($conn, ['q' => 'galaxy']);
+verifier($rech['total'] === 6, "la recherche « galaxy » trouve 6 produits");
+
+$recond = array_filter(catalogue_tous($conn), fn($p) => $p['etat'] === 'reconditionne');
+verifier(count($recond) === 6, "6 produits reconditionnés (les photos d'origine)");
 
 $injection = catalogue_produits($conn, ['q' => "' OR '1'='1"]);
 verifier($injection['total'] === 0, "une tentative d'injection SQL ne renvoie rien");
@@ -46,8 +49,9 @@ verifier($prix === $trie, "le tri par prix croissant fonctionne");
 $item = $p1['items'][0];
 verifier(isset($item['id'], $item['titre'], $item['prix'], $item['image'], $item['categorie']), "un produit a id, titre, prix, image, catégorie");
 
-$detail = catalogue_produit($conn, 3);
-verifier($detail !== null && $detail['titre'] === 'iPad', "le détail du produit 3 est l'iPad");
+$detail = catalogue_produit($conn, 12);
+verifier($detail !== null && $detail['titre'] === 'iPad', "le détail du produit 12 est l'iPad");
+verifier($detail['etat'] === 'reconditionne', "l'iPad est marqué reconditionné");
 verifier(catalogue_produit($conn, 999) === null, "un produit inexistant renvoie null");
 
 verifier(prix_fcfa(25000) === '25 000 FCFA', "prix formaté en FCFA");

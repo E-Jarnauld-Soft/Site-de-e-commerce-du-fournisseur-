@@ -4,15 +4,6 @@
 
 const CATALOGUE_PAR_PAGE = 9;
 
-const CATALOGUE_NOMS_FR = [
-    'Electronics'     => 'Électronique',
-    'Ladies Wear'     => 'Mode femme',
-    'Mens Wear'       => 'Mode homme',
-    'Kids Wear'       => 'Enfants',
-    'Home Appliances' => 'Maison',
-    'Sports'          => 'Sport',
-];
-
 function prix_fcfa($montant) {
     // Milliers séparés par une espace, comme en français : 25 000 FCFA.
     return number_format((int) $montant, 0, ',', ' ') . ' FCFA';
@@ -24,7 +15,7 @@ function catalogue_categories($conn) {
     while ($row = mysqli_fetch_assoc($res)) {
         $liste[] = [
             'id'  => (int) $row['cat_id'],
-            'nom' => CATALOGUE_NOMS_FR[$row['cat_title']] ?? $row['cat_title'],
+            'nom' => $row['cat_title'],
         ];
     }
     return $liste;
@@ -46,9 +37,10 @@ function catalogue_formater($row) {
         'prix'        => (int) $row['product_price'],
         'prix_texte'  => prix_fcfa($row['product_price']),
         'image'       => 'assets/prod_images/' . $row['product_image'],
-        'categorie'   => CATALOGUE_NOMS_FR[$row['cat_title']] ?? $row['cat_title'],
+        'categorie'   => $row['cat_title'],
         'marque'      => $row['brand_title'],
         'description' => $row['product_desc'],
+        'etat'        => $row['product_condition'] ?? 'neuf',
     ];
 }
 

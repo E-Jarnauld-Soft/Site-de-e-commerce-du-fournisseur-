@@ -1,11 +1,15 @@
-<?php 
-	
-	$host='localhost';
-	$username='root';
-	$pass='';
-	$db='amaclone';
+<?php
+	$host = 'localhost';
+	$username = 'root';
+	$pass = '';
+	$db = 'amaclone';
 
-	$conn=mysqli_connect($host,$username,$pass,$db);
+	mysqli_report(MYSQLI_REPORT_OFF);
+	$conn = mysqli_connect($host, $username, $pass, $db);
 
-	if(!$conn) die("Connection refused").mysql_connect_error();
- ?>
+	if (!$conn) {
+		http_response_code(500);
+		die('Service momentanément indisponible.');
+	}
+	// Échanges en UTF-8 complet avec la base (accents, symboles).
+	mysqli_set_charset($conn, 'utf8mb4');
