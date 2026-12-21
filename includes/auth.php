@@ -13,8 +13,11 @@ const AUTH_MDP_MIN = 8;
 //   - 5 essais par couple (e-mail, IP) : un attaquant ne bloque que lui-même ;
 //   - 20 par IP, tous comptes confondus ;
 //   - 20 par compte, toutes IP confondues (au-delà : attaque répartie).
-// Le compte est identifié par son user_id (la base fait foi : « tëst » et
-// « test » sont le même compte pour MySQL), et les IPv6 par bloc /64.
+// Le compte visé est identifié par l'empreinte de son adresse normalisée,
+// SANS consulter la base : les clés ont la même forme que le compte existe
+// ou non (aucun indice pour deviner les adresses inscrites). Une adresse non
+// ASCII ne peut pas se connecter : elle n'est comptée que pour l'IP.
+// Les IPv6 sont regroupées par bloc /64.
 const AUTH_MAX_EMAIL_IP = 5;
 const AUTH_MAX_IP       = 20;
 const AUTH_MAX_EMAIL    = 20;
@@ -34,27 +37,15 @@ function auth_ip_groupe($ip) {
     return inet_ntop(substr($binaire, 0, 8) . str_repeat("\0", 8)) . '/64';
 }
 
-/**
- * Identité stable du compte visé, pour les compteurs : « u:<user_id> » si la base
- * trouve un compte (avec SA règle de comparaison, accents et casse ignorés),
- * sinon une empreinte du texte saisi.
- */
-function auth_identite($conn, $email) {
-    $saisi = mb_strtolower(trim((string) $email));
-    if (strlen($saisi) <= 320) {
-        $stmt = $conn->prepare('SELECT user_id FROM user_info WHERE email = ? LIMIT 1');
-        $stmt->bind_param('s', $saisi);
-        if ($stmt->execute() && ($ligne = $stmt->get_result()->fetch_assoc())) return 'u:' . $ligne['user_id'];
-    }
-    return 'x:' . hash('sha256', $saisi);
+/** Clé du compte visé, ou null si l'adresse ne peut viser aucun compte. */
+function auth_cle_email($email) {
+    $n = auth_email_normalise($email);
+    return $n === null ? null : 'e:' . hash('sha256', $n);
 }
 
-function auth_cle_email($conn, $email) {
-    return 'e:' . hash('sha256', auth_identite($conn, $email));
-}
-
-function auth_cle_email_ip($conn, $email, $ip) {
-    return 'ei:' . hash('sha256', auth_identite($conn, $email) . '|' . auth_ip_groupe($ip));
+function auth_cle_email_ip($email, $ip) {
+    $n = auth_email_normalise($email);
+    return $n === null ? null : 'ei:' . hash('sha256', $n . '|' . auth_ip_groupe($ip));
 }
 
 /** Incrémente le compteur d'une clé et renvoie sa nouvelle valeur (atomique). */
@@ -87,17 +78,19 @@ function auth_compter($conn, $cle) {
 
 /** Compte l'essai et dit s'il est autorisé. À appeler AVANT de vérifier le mot de passe. */
 function auth_reserver_essai($conn, $email, $ip) {
-    $par_couple = auth_incrementer($conn, auth_cle_email_ip($conn, $email, $ip));
-    $par_ip     = auth_incrementer($conn, 'ip:' . auth_ip_groupe($ip));
-    $par_email  = auth_incrementer($conn, auth_cle_email($conn, $email));
+    $par_ip = auth_incrementer($conn, 'ip:' . auth_ip_groupe($ip));
+    $cle_couple = auth_cle_email_ip($email, $ip);
+    if ($cle_couple === null) return false;            // adresse invalide : refus, compté pour l'IP seulement
+    $par_couple = auth_incrementer($conn, $cle_couple);
+    $par_email  = auth_incrementer($conn, auth_cle_email($email));
     return $par_couple <= AUTH_MAX_EMAIL_IP && $par_ip <= AUTH_MAX_IP && $par_email <= AUTH_MAX_EMAIL;
 }
 
 /** Connexion réussie : on efface les compteurs du compte, et on rend à l'IP le seul essai réussi. */
 function auth_connexion_reussie($conn, $email, $ip) {
     $stmt = $conn->prepare('DELETE FROM tentatives_connexion WHERE cle IN (?, ?)');
-    $a = auth_cle_email_ip($conn, $email, $ip);
-    $b = auth_cle_email($conn, $email);
+    $a = (string) auth_cle_email_ip($email, $ip);
+    $b = (string) auth_cle_email($email);
     $stmt->bind_param('ss', $a, $b);
     $stmt->execute();
     $cle_ip = 'ip:' . auth_ip_groupe($ip);
