@@ -86,14 +86,28 @@ $conn->query('DELETE FROM tentatives_connexion');
 auth_reserver_essai($conn, $email, $ip);
 auth_reserver_essai($conn, $email, $ip);
 auth_connexion_reussie($conn, $email, $ip);
-verifier(auth_compter($conn, auth_cle_email_ip($email, $ip)) === 0, "une connexion réussie efface les échecs du compte");
-verifier(auth_compter($conn, 'ip:' . $ip) === 1, "et ne retire de l'IP que l'essai réussi (pas de remise à zéro)");
+verifier(auth_compter($conn, auth_cle_email_ip($conn, $email, $ip)) === 0, "une connexion réussie efface les échecs du compte");
+verifier(auth_compter($conn, 'ip:' . auth_ip_groupe($ip)) === 1, "et ne retire de l'IP que l'essai réussi (pas de remise à zéro)");
 
 $long = str_repeat('a', 400) . '@volta.test';
 for ($k = 0; $k < AUTH_MAX_EMAIL_IP; $k++) auth_reserver_essai($conn, $long, $autre_ip);
 verifier(auth_reserver_essai($conn, $long, $autre_ip) === false, "un e-mail de 400 caractères est compté lui aussi");
-verifier(strlen(auth_cle_email_ip($long, $ip)) < 100, "les clés ont une longueur fixe (empreinte)");
-verifier(auth_cle_email_ip('Awa@Volta.test ', $ip) === auth_cle_email_ip('awa@volta.test', $ip), "majuscules et espaces ne créent pas un nouveau compteur");
+verifier(strlen(auth_cle_email_ip($conn, $long, $ip)) < 100, "les clés ont une longueur fixe (empreinte)");
+verifier(auth_cle_email_ip($conn, 'Awa@Volta.test ', $ip) === auth_cle_email_ip($conn, 'awa@volta.test', $ip), "majuscules et espaces ne créent pas un nouveau compteur");
+$conn->query('DELETE FROM tentatives_connexion');
+
+echo "Identité canonique et IPv6" . PHP_EOL;
+$conn->query('DELETE FROM tentatives_connexion');
+$variantes = ['tëst.auth@volta.test', 'tèst.auth@volta.test', 'têst.auth@volta.test', 'TÉST.auth@volta.test', 'tést.auth@volta.test', 'test.äuth@volta.test'];
+verifier(auth_verifier_identifiants($conn, $variantes[0], 'ancien-mdp') === null, "un e-mail accentué ne peut pas se connecter (ASCII strict)");
+foreach (array_slice($variantes, 0, AUTH_MAX_EMAIL_IP) as $v) auth_reserver_essai($conn, $v, $ip);
+verifier(auth_reserver_essai($conn, $email, $ip) === false, "les variantes accentuées comptent pour le même compte");
+$conn->query('DELETE FROM tentatives_connexion');
+for ($k = 1; $k <= AUTH_MAX_EMAIL_IP; $k++) auth_reserver_essai($conn, $email, "2001:db8:1:2::$k");
+verifier(auth_reserver_essai($conn, $email, '2001:db8:1:2:ffff::9') === false, "toutes les adresses d'un même bloc IPv6 /64 partagent un compteur");
+verifier(auth_reserver_essai($conn, $email, '2001:db8:9:9::1') === true, "un autre bloc IPv6 a son propre compteur");
+verifier(auth_ip_groupe('203.0.113.7') === '203.0.113.7', "une IPv4 reste telle quelle");
+verifier(AUTH_MAX_EMAIL <= 20, "le plafond par compte reste bas (" . AUTH_MAX_EMAIL . " / 15 min)");
 $conn->query('DELETE FROM tentatives_connexion');
 
 nettoyer_client_test($conn, $email);
