@@ -6,12 +6,53 @@
 
 const AUTH_MDP_MIN = 8;
 
-// Frein aux essais en rafale, compté en base (le supprimer côté client ne sert à rien).
-const AUTH_ECHECS_MAX_EMAIL = 5;    // par compte visé
-const AUTH_ECHECS_MAX_IP    = 20;   // par adresse IP, tous comptes confondus
-const AUTH_FENETRE          = 900;  // 15 minutes
+// ─── Frein aux essais en rafale ─────────────────────────────────────────
+// Compté en base (jeter son cookie ne sert à rien) et AVANT de vérifier le
+// mot de passe, en une instruction atomique : 50 requêtes simultanées ne
+// peuvent pas passer entre la lecture et l'écriture du compteur.
+//   - 5 essais par couple (e-mail, IP) : un attaquant ne bloque que lui-même ;
+//   - 20 par IP, tous comptes confondus ;
+//   - 50 par e-mail, toutes IP confondues : seule une attaque massive et
+//     répartie bloque le vrai client.
+const AUTH_MAX_EMAIL_IP = 5;
+const AUTH_MAX_IP       = 20;
+const AUTH_MAX_EMAIL    = 50;
+const AUTH_FENETRE      = 900;  // 15 minutes
 
-function auth_compter_echecs($conn, $cle) {
+function auth_email_normalise($email) {
+    return mb_strtolower(trim((string) $email));
+}
+
+// Empreintes de longueur fixe : aucun e-mail, même de 400 caractères ou aux
+// accents trompeurs, ne peut faire échouer l'écriture du compteur.
+function auth_cle_email($email) {
+    return 'e:' . hash('sha256', auth_email_normalise($email));
+}
+
+function auth_cle_email_ip($email, $ip) {
+    return 'ei:' . hash('sha256', auth_email_normalise($email) . '|' . $ip);
+}
+
+/** Incrémente le compteur d'une clé et renvoie sa nouvelle valeur (atomique). */
+function auth_incrementer($conn, $cle) {
+    $maintenant = time();
+    $limite = $maintenant - AUTH_FENETRE;
+    // LAST_INSERT_ID(expr) mémorise la nouvelle valeur pour CETTE connexion :
+    // on la relit sans seconde requête, donc sans fenêtre de course.
+    $stmt = $conn->prepare(
+        'INSERT INTO tentatives_connexion (cle, echecs, premier_le, dernier_le) VALUES (?, 1, ?, ?)
+         ON DUPLICATE KEY UPDATE
+           echecs = LAST_INSERT_ID(IF(premier_le > ?, echecs + 1, 1)),
+           premier_le = IF(premier_le > ?, premier_le, VALUES(premier_le)),
+           dernier_le = VALUES(dernier_le)'
+    );
+    $stmt->bind_param('siiii', $cle, $maintenant, $maintenant, $limite, $limite);
+    if (!$stmt->execute()) return PHP_INT_MAX;        // en cas de doute, on bloque
+    // 1 ligne touchée = nouvelle ligne (compteur à 1) ; 2 = ligne mise à jour.
+    return $stmt->affected_rows === 1 ? 1 : (int) $conn->insert_id;
+}
+
+function auth_compter($conn, $cle) {
     $limite = time() - AUTH_FENETRE;
     $stmt = $conn->prepare('SELECT echecs FROM tentatives_connexion WHERE cle = ? AND premier_le > ?');
     $stmt->bind_param('si', $cle, $limite);
@@ -20,37 +61,24 @@ function auth_compter_echecs($conn, $cle) {
     return $ligne ? (int) $ligne['echecs'] : 0;
 }
 
-function auth_compter_echecs_ip($conn, $ip) {
-    return auth_compter_echecs($conn, 'ip:' . $ip);
+/** Compte l'essai et dit s'il est autorisé. À appeler AVANT de vérifier le mot de passe. */
+function auth_reserver_essai($conn, $email, $ip) {
+    $par_couple = auth_incrementer($conn, auth_cle_email_ip($email, $ip));
+    $par_ip     = auth_incrementer($conn, 'ip:' . $ip);
+    $par_email  = auth_incrementer($conn, auth_cle_email($email));
+    return $par_couple <= AUTH_MAX_EMAIL_IP && $par_ip <= AUTH_MAX_IP && $par_email <= AUTH_MAX_EMAIL;
 }
 
-function auth_est_bloque($conn, $email, $ip) {
-    return auth_compter_echecs($conn, 'email:' . mb_strtolower(trim((string) $email))) >= AUTH_ECHECS_MAX_EMAIL
-        || auth_compter_echecs($conn, 'ip:' . $ip) >= AUTH_ECHECS_MAX_IP;
-}
-
-function auth_noter_echec($conn, $email, $ip) {
-    $maintenant = time();
-    $limite = $maintenant - AUTH_FENETRE;
-    // Si la fenêtre précédente est expirée, le compteur repart à 1.
-    $stmt = $conn->prepare(
-        'INSERT INTO tentatives_connexion (cle, echecs, premier_le, dernier_le) VALUES (?, 1, ?, ?)
-         ON DUPLICATE KEY UPDATE
-           echecs = IF(premier_le > ?, echecs + 1, 1),
-           premier_le = IF(premier_le > ?, premier_le, VALUES(premier_le)),
-           dernier_le = VALUES(dernier_le)'
-    );
-    foreach (['email:' . mb_strtolower(trim((string) $email)), 'ip:' . $ip] as $cle) {
-        $stmt->bind_param('siiii', $cle, $maintenant, $maintenant, $limite, $limite);
-        $stmt->execute();
-    }
-}
-
-/** Après une connexion réussie : on efface les échecs du COMPTE, pas ceux de l'IP. */
-function auth_effacer_echecs($conn, $email) {
-    $cle = 'email:' . mb_strtolower(trim((string) $email));
-    $stmt = $conn->prepare('DELETE FROM tentatives_connexion WHERE cle = ?');
-    $stmt->bind_param('s', $cle);
+/** Connexion réussie : on efface les compteurs du compte, et on rend à l'IP le seul essai réussi. */
+function auth_connexion_reussie($conn, $email, $ip) {
+    $stmt = $conn->prepare('DELETE FROM tentatives_connexion WHERE cle IN (?, ?)');
+    $a = auth_cle_email_ip($email, $ip);
+    $b = auth_cle_email($email);
+    $stmt->bind_param('ss', $a, $b);
+    $stmt->execute();
+    $cle_ip = 'ip:' . $ip;
+    $stmt = $conn->prepare('UPDATE tentatives_connexion SET echecs = GREATEST(echecs - 1, 0) WHERE cle = ?');
+    $stmt->bind_param('s', $cle_ip);
     $stmt->execute();
 }
 
