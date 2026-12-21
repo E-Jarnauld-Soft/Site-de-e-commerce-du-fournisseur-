@@ -6,6 +6,54 @@
 
 const AUTH_MDP_MIN = 8;
 
+// Frein aux essais en rafale, compté en base (le supprimer côté client ne sert à rien).
+const AUTH_ECHECS_MAX_EMAIL = 5;    // par compte visé
+const AUTH_ECHECS_MAX_IP    = 20;   // par adresse IP, tous comptes confondus
+const AUTH_FENETRE          = 900;  // 15 minutes
+
+function auth_compter_echecs($conn, $cle) {
+    $limite = time() - AUTH_FENETRE;
+    $stmt = $conn->prepare('SELECT echecs FROM tentatives_connexion WHERE cle = ? AND premier_le > ?');
+    $stmt->bind_param('si', $cle, $limite);
+    $stmt->execute();
+    $ligne = $stmt->get_result()->fetch_assoc();
+    return $ligne ? (int) $ligne['echecs'] : 0;
+}
+
+function auth_compter_echecs_ip($conn, $ip) {
+    return auth_compter_echecs($conn, 'ip:' . $ip);
+}
+
+function auth_est_bloque($conn, $email, $ip) {
+    return auth_compter_echecs($conn, 'email:' . mb_strtolower(trim((string) $email))) >= AUTH_ECHECS_MAX_EMAIL
+        || auth_compter_echecs($conn, 'ip:' . $ip) >= AUTH_ECHECS_MAX_IP;
+}
+
+function auth_noter_echec($conn, $email, $ip) {
+    $maintenant = time();
+    $limite = $maintenant - AUTH_FENETRE;
+    // Si la fenêtre précédente est expirée, le compteur repart à 1.
+    $stmt = $conn->prepare(
+        'INSERT INTO tentatives_connexion (cle, echecs, premier_le, dernier_le) VALUES (?, 1, ?, ?)
+         ON DUPLICATE KEY UPDATE
+           echecs = IF(premier_le > ?, echecs + 1, 1),
+           premier_le = IF(premier_le > ?, premier_le, VALUES(premier_le)),
+           dernier_le = VALUES(dernier_le)'
+    );
+    foreach (['email:' . mb_strtolower(trim((string) $email)), 'ip:' . $ip] as $cle) {
+        $stmt->bind_param('siiii', $cle, $maintenant, $maintenant, $limite, $limite);
+        $stmt->execute();
+    }
+}
+
+/** Après une connexion réussie : on efface les échecs du COMPTE, pas ceux de l'IP. */
+function auth_effacer_echecs($conn, $email) {
+    $cle = 'email:' . mb_strtolower(trim((string) $email));
+    $stmt = $conn->prepare('DELETE FROM tentatives_connexion WHERE cle = ?');
+    $stmt->bind_param('s', $cle);
+    $stmt->execute();
+}
+
 /**
  * Ramène un numéro camerounais à ses 9 chiffres (ex. 691234567), ou null s'il est invalide.
  * Accepte : espaces, points, tirets, préfixes +237 ou 00237.

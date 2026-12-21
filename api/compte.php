@@ -12,21 +12,22 @@ exiger_post_csrf();
 $action = $_GET['action'] ?? '';
 $d = corps_json();
 
-// Frein simple aux essais en rafale : 5 échecs → 1 minute d'attente (par session).
-function trop_d_essais() {
-    $e = $_SESSION['echecs_connexion'] ?? ['n' => 0, 't' => 0];
-    return $e['n'] >= 5 && time() - $e['t'] < 60;
-}
+// Frein aux essais en rafale : compté en base par compte ET par IP (includes/auth.php).
+// REMOTE_ADDR et non X-Forwarded-For, que le client peut inventer. Derrière un proxy
+// de confiance (Caddy, Nginx), c'est le proxy qui doit fixer REMOTE_ADDR.
+$ip = $_SERVER['REMOTE_ADDR'] ?? 'inconnue';
 
 if ($action === 'connexion') {
-    if (trop_d_essais()) repondre(['erreur' => 'Trop d\'essais. Patientez une minute.'], 429);
-    $client = auth_verifier_identifiants($conn, $d['email'] ?? '', $d['mot_de_passe'] ?? '');
+    $email = (string) ($d['email'] ?? '');
+    if (auth_est_bloque($conn, $email, $ip)) {
+        repondre(['erreur' => 'Trop d\'essais. Patientez 15 minutes avant de réessayer.'], 429);
+    }
+    $client = auth_verifier_identifiants($conn, $email, $d['mot_de_passe'] ?? '');
     if ($client === null) {
-        $e = $_SESSION['echecs_connexion'] ?? ['n' => 0, 't' => 0];
-        $_SESSION['echecs_connexion'] = ['n' => $e['n'] + 1, 't' => time()];
+        auth_noter_echec($conn, $email, $ip);
         repondre(['erreur' => 'E-mail ou mot de passe incorrect.'], 401);
     }
-    unset($_SESSION['echecs_connexion']);
+    auth_effacer_echecs($conn, $email);
     ouvrir_session_client($client);
     repondre(['ok' => true, 'prenom' => $client['prenom'], 'csrf' => csrf_jeton()]);
 }

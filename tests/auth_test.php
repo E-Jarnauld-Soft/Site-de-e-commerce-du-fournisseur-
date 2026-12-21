@@ -63,5 +63,20 @@ $stmt->bind_param('s', $email);
 $stmt->execute();
 verifier(str_starts_with($stmt->get_result()->fetch_assoc()['password'], '$2y$'), "son mot de passe est alors re-haché en bcrypt");
 
+echo "Frein aux essais en rafale (compté en base, pas en session)" . PHP_EOL;
+$ip = '203.0.113.7';
+$conn->query("DELETE FROM tentatives_connexion WHERE cle IN ('ip:203.0.113.7', 'ip:198.51.100.9')");
+auth_effacer_echecs($conn, $email);
+verifier(auth_est_bloque($conn, $email, $ip) === false, "au départ, personne n'est bloqué");
+for ($k = 0; $k < AUTH_ECHECS_MAX_EMAIL; $k++) auth_noter_echec($conn, $email, $ip);
+verifier(auth_est_bloque($conn, $email, '198.51.100.9') === true, "après 5 échecs, le compte est bloqué même depuis une autre IP");
+verifier(auth_est_bloque($conn, 'autre@volta.test', '198.51.100.9') === false, "un autre compte depuis une autre IP n'est pas bloqué");
+auth_effacer_echecs($conn, $email);
+verifier(auth_est_bloque($conn, $email, '198.51.100.9') === false, "une connexion réussie efface les échecs du compte");
+verifier(auth_est_bloque($conn, 'x@volta.test', $ip) === false && auth_compter_echecs_ip($conn, $ip) === AUTH_ECHECS_MAX_EMAIL, "mais pas ceux de l'IP (sinon un attaquant les remettrait à zéro)");
+for ($k = AUTH_ECHECS_MAX_EMAIL; $k < AUTH_ECHECS_MAX_IP; $k++) auth_noter_echec($conn, "cible$k@volta.test", $ip);
+verifier(auth_est_bloque($conn, 'nouveau@volta.test', $ip) === true, "une IP qui essaie beaucoup de comptes est bloquée");
+$conn->query("DELETE FROM tentatives_connexion WHERE cle LIKE 'ip:203.0.113.7' OR cle LIKE 'email:cible%'");
+
 nettoyer_client_test($conn, $email);
 bilan();

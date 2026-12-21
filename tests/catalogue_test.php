@@ -1,4 +1,6 @@
 <?php
+// Les tests modifient la base : ils ne s'exécutent qu'en ligne de commande, jamais par le web.
+if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 // Tests de la couche catalogue (base locale « amaclone » importée depuis db.sql).
 // Lancer : php tests/catalogue_test.php
 require __DIR__ . '/../dbconnect.php';
