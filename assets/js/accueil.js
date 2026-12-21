@@ -1,70 +1,15 @@
-// Volta — page d'accueil (thème « Ivoire éditorial », voir assets/css/theme.css).
-// JavaScript moderne, sans jQuery ni Bootstrap.
+// Volta — page d'accueil : mur 3D du hero, catalogue filtrable, aperçu produit.
+// Les outils communs (notification, API, panier…) viennent de commun.js.
 (function () {
 	'use strict';
 
-	const $ = (sel, racine = document) => racine.querySelector(sel);
-	const $$ = (sel, racine = document) => Array.from(racine.querySelectorAll(sel));
-	const mouvementReduit = window.matchMedia('(prefers-reduced-motion: reduce)');
-
-	const echapper = (texte) => String(texte).replace(/[&<>"']/g, (c) => ({
-		'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-	}[c]));
+	const { $, $$, echapper, notifier, ajouterAuPanier, mouvementReduit } = window.Volta;
 
 	const ICONE_SAC = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 13H6z"/><path d="M9 8a3 3 0 0 1 6 0"/></svg>';
 
-	/* ─── Notification ─────────────────────────────────────── */
-	const toast = $('#toast');
-	let minuteurToast;
-	function notifier(message) {
-		toast.textContent = message;
-		toast.classList.add('est-visible');
-		clearTimeout(minuteurToast);
-		minuteurToast = setTimeout(() => toast.classList.remove('est-visible'), 3200);
-	}
-
-	/* ─── En-tête qui se densifie au défilement ────────────── */
-	const entete = $('#entete');
-	const majEntete = () => entete.classList.toggle('est-defile', window.scrollY > 40);
-	window.addEventListener('scroll', majEntete, { passive: true });
-	majEntete();
-
-	/* ─── Panneau de connexion ─────────────────────────────── */
-	const boutonCompte = $('#ouvrir-compte');
-	const panneau = $('#panneau-compte');
-	function basculerCompte(ouvrir) {
-		const ouvert = ouvrir ?? panneau.hidden;
-		panneau.hidden = !ouvert;
-		boutonCompte.setAttribute('aria-expanded', String(ouvert));
-		if (ouvert) $('#email').focus();
-	}
-	boutonCompte.addEventListener('click', () => basculerCompte());
-	document.addEventListener('click', (e) => {
-		if (!panneau.hidden && !e.target.closest('.compte')) basculerCompte(false);
-	});
-	document.addEventListener('keydown', (e) => {
-		if (e.key === 'Escape' && !panneau.hidden) { basculerCompte(false); boutonCompte.focus(); }
-	});
-	panneau.addEventListener('submit', async (e) => {
-		e.preventDefault();
-		const erreur = $('#erreur-connexion');
-		erreur.textContent = '';
-		const corps = new URLSearchParams({ userLogin: 1, email: $('#email').value, pwd: $('#password').value });
-		try {
-			const rep = await fetch('login.php', { method: 'POST', body: corps });
-			const texte = (await rep.text()).trim();
-			if (texte === 'true') {
-				window.location.href = 'profile.php';
-			} else {
-				erreur.textContent = 'E-mail ou mot de passe incorrect.';
-			}
-		} catch {
-			erreur.textContent = 'Connexion impossible, réessayez.';
-		}
-	});
-
 	/* ─── Recherche depuis l'en-tête ───────────────────────── */
-	$('#ouvrir-recherche').addEventListener('click', () => {
+	$('#ouvrir-recherche').addEventListener('click', (e) => {
+		e.preventDefault();
 		$('#catalogue').scrollIntoView({ behavior: mouvementReduit.matches ? 'auto' : 'smooth' });
 		setTimeout(() => $('#q').focus({ preventScroll: true }), mouvementReduit.matches ? 0 : 700);
 	});
@@ -88,37 +33,6 @@
 		inclinaison.style.setProperty('--rx', '0deg');
 		inclinaison.style.setProperty('--ry', '0deg');
 	});
-
-	/* ─── Curseur doré ─────────────────────────────────────── */
-	const curseur = $('.curseur');
-	if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
-		let cx = 0, cy = 0, px = 0, py = 0, actif = false;
-		document.addEventListener('mousemove', (e) => {
-			cx = e.clientX; cy = e.clientY;
-			if (!actif) { actif = true; px = cx; py = cy; curseur.classList.add('est-actif'); suivre(); }
-			curseur.classList.toggle('est-sur-lien', !!e.target.closest('a, button, select, input, .tuile'));
-		});
-		document.addEventListener('mouseleave', () => { curseur.classList.remove('est-actif'); actif = false; });
-		function suivre() {
-			if (!actif) return;
-			// Le cercle rattrape la souris avec un léger retard (interpolation).
-			const k = mouvementReduit.matches ? 1 : 0.18;
-			px += (cx - px) * k; py += (cy - py) * k;
-			curseur.style.transform = `translate(${px}px, ${py}px)`;
-			requestAnimationFrame(suivre);
-		}
-	}
-
-	/* ─── Apparition au défilement ─────────────────────────── */
-	const observateur = new IntersectionObserver((entrees) => {
-		entrees.forEach((entree) => {
-			if (entree.isIntersecting) {
-				entree.target.classList.add('est-visible');
-				observateur.unobserve(entree.target);
-			}
-		});
-	}, { threshold: 0.15, rootMargin: '0px 0px -40px 0px' });
-	$$('.reveal').forEach((el) => observateur.observe(el));
 
 	/* ─── Catalogue ────────────────────────────────────────── */
 	const etat = { page: 1, cat: '', brand: '', q: '', sort: '' };
@@ -224,18 +138,10 @@
 		$('#catalogue').scrollIntoView({ behavior: mouvementReduit.matches ? 'auto' : 'smooth' });
 	});
 
-	/* ─── Panier ───────────────────────────────────────────── */
-	// Sur l'accueil, le visiteur n'est jamais connecté (sinon il est redirigé
-	// vers profile.php) : on l'invite donc à se connecter.
-	function ajouterAuPanier(titre) {
-		notifier(`Connectez-vous pour ajouter « ${titre} » à votre panier.`);
-		window.scrollTo({ top: 0, behavior: mouvementReduit.matches ? 'auto' : 'smooth' });
-		setTimeout(() => basculerCompte(true), mouvementReduit.matches ? 0 : 500);
-	}
-
+	/* ─── Panier : délégué à commun.js ────────────────────── */
 	grille.addEventListener('click', (e) => {
 		const ajout = e.target.closest('[data-ajout]');
-		if (ajout) { ajouterAuPanier(ajout.dataset.titre); return; }
+		if (ajout) { ajouterAuPanier(ajout.dataset.ajout, ajout.dataset.titre); return; }
 		const apercu = e.target.closest('[data-apercu]');
 		if (apercu) ouvrirApercu(apercu.dataset.apercu);
 	});
@@ -265,7 +171,7 @@
 	dialogue.addEventListener('click', (e) => { if (e.target === dialogue) dialogue.close(); });
 	$('#apercu-ajout').addEventListener('click', () => {
 		dialogue.close();
-		if (produitAffiche) ajouterAuPanier(produitAffiche.titre);
+		if (produitAffiche) ajouterAuPanier(produitAffiche.id, produitAffiche.titre);
 	});
 
 	charger();

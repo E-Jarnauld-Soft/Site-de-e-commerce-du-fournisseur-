@@ -1,0 +1,52 @@
+<?php
+// Page « Mes commandes » : historique réel du client connecté.
+require 'includes/gabarit.php';
+
+$client = client_connecte();
+if (!$client) {
+    header('Location: index.php');
+    exit;
+}
+$commandes = commandes_du_client($conn, $client['id']);
+$statuts = ['CONFIRMEE' => 'Confirmée', 'CONFIRMED' => 'Confirmée'];
+
+page_debut(['titre' => 'Mes commandes', 'classe' => 'page-interieure']);
+?>
+		<section class="page">
+			<header class="page__tete">
+				<p class="surtitre"><span class="surtitre__trait"></span>Espace client</p>
+				<h1 class="titre-section">Mes <em>commandes</em></h1>
+			</header>
+
+			<?php if (!$commandes): ?>
+				<div class="vide">
+					<p class="vide__texte">Vous n'avez pas encore passé de commande.</p>
+					<div class="vide__actions"><a href="index.php#catalogue" class="bouton-or">Voir les appareils</a></div>
+				</div>
+			<?php else: ?>
+				<ol class="commandes">
+					<?php foreach ($commandes as $i => $c): ?>
+					<li class="commande reveal" style="--i: <?= min($i, 6) ?>">
+						<header class="commande__tete">
+							<div>
+								<p class="commande__ref">Commande <?= e($c['reference']) ?></p>
+								<p class="commande__statut"><?= e($statuts[$c['statut']] ?? $c['statut']) ?></p>
+							</div>
+							<p class="commande__total"><?= e($c['total_texte']) ?></p>
+						</header>
+						<ul class="commande__lignes">
+							<?php foreach ($c['lignes'] as $l): ?>
+							<li>
+								<?php if ($l['image']): ?><img src="<?= e($l['image']) ?>" alt=""><?php endif; ?>
+								<span class="commande__titre"><?= e($l['titre']) ?></span>
+								<span class="commande__qte">× <?= (int) $l['quantite'] ?></span>
+								<span class="commande__montant"><?= e($l['montant_texte']) ?></span>
+							</li>
+							<?php endforeach; ?>
+						</ul>
+					</li>
+					<?php endforeach; ?>
+				</ol>
+			<?php endif; ?>
+		</section>
+<?php page_fin(); ?>

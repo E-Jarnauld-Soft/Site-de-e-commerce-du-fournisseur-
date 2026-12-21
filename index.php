@@ -1,15 +1,6 @@
 <?php
-	session_start();
-	if (isset($_SESSION['uid'])) {
-		header('location:profile.php');
-		exit;
-	}
-	require 'dbconnect.php';
-	require 'includes/catalogue.php';
-
-	function e($texte) {
-		return htmlspecialchars((string) $texte, ENT_QUOTES, 'UTF-8');
-	}
+	// Accueil, pour les visiteurs comme pour les clients connectés.
+	require 'includes/gabarit.php';
 
 	$produits   = catalogue_tous($conn);
 	$categories = catalogue_categories($conn);
@@ -30,61 +21,8 @@
 		array_splice($col, ($c % 3) + 1, 0, [['type' => 'univers', 'nom' => $cat['nom'], 'num' => $c + 1]]);
 	}
 	unset($col);
+	page_debut();
 ?>
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-	<meta charset="utf-8">
-	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<title>Volta — High-tech neuf et reconditionné</title>
-	<meta name="description" content="Volta : smartphones, ordinateurs, audio, TV et gaming, neufs ou reconditionnés et garantis. Livraison rapide, paiement Mobile Money.">
-	<link rel="icon" href="assets/images/fav.png">
-	<link rel="preconnect" href="https://fonts.googleapis.com">
-	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;0,9..144,500;1,9..144,300;1,9..144,400&family=Inter:wght@400;500;600&display=swap">
-	<link rel="stylesheet" href="assets/css/theme.css">
-	<meta name="theme-color" content="#F7F3EC">
-	<script>document.documentElement.classList.add('js');</script>
-</head>
-<body>
-	<a class="evitement" href="#catalogue">Aller au catalogue</a>
-	<div class="curseur" aria-hidden="true"></div>
-
-	<!-- ═════════ En-tête ═════════ -->
-	<header class="entete" id="entete">
-		<nav class="entete__nav" aria-label="Navigation principale">
-			<a href="#catalogue" class="lien-nav">Boutique</a>
-			<a href="#univers" class="lien-nav">Rayons</a>
-			<a href="#services" class="lien-nav">Garanties</a>
-		</nav>
-		<a href="index.php" class="logo" aria-label="Volta, accueil">VOLTA</a>
-		<div class="entete__actions">
-			<button type="button" class="bouton-icone" id="ouvrir-recherche" aria-label="Rechercher">
-				<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-			</button>
-			<div class="compte">
-				<button type="button" class="bouton-icone" id="ouvrir-compte" aria-label="Mon compte" aria-expanded="false" aria-controls="panneau-compte">
-					<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>
-				</button>
-				<form class="panneau-compte" id="panneau-compte" hidden>
-					<p class="panneau-compte__titre">Espace client</p>
-					<label for="email">E-mail</label>
-					<input type="email" id="email" name="email" autocomplete="email" required>
-					<label for="password">Mot de passe</label>
-					<input type="password" id="password" name="password" autocomplete="current-password" required>
-					<p class="panneau-compte__erreur" id="erreur-connexion" role="alert"></p>
-					<button type="submit" class="bouton-or bouton-or--plein">Se connecter</button>
-					<a href="customer_registration.php" class="lien-souligne">Créer un compte</a>
-				</form>
-			</div>
-			<a href="cart.php" class="lien-panier">
-				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 13H6z"/><path d="M9 8a3 3 0 0 1 6 0"/></svg>
-				Panier <span class="lien-panier__nb" id="nb-panier">0</span>
-			</a>
-		</div>
-	</header>
-
-	<main>
 		<!-- ═════════ Hero : le mur 3D ═════════ -->
 		<section class="hero" id="hero" aria-labelledby="titre-hero">
 			<div class="mur" aria-hidden="true">
@@ -131,7 +69,7 @@
 					<a href="#catalogue" class="bouton-or">Voir les appareils
 						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
 					</a>
-					<a href="customer_registration.php" class="lien-souligne">Créer un compte</a>
+					<?php if (!client_connecte()): ?><a href="inscription.php" class="lien-souligne">Créer un compte</a><?php else: ?><a href="panier.php" class="lien-souligne">Mon panier</a><?php endif; ?>
 				</div>
 				<dl class="chiffres entree" style="--d: 1.25s">
 					<div><dt>Appareils en stock</dt><dd><?= str_pad(count($produits), 2, '0', STR_PAD_LEFT) ?></dd></div>
@@ -252,18 +190,6 @@
 				</article>
 			</div>
 		</section>
-	</main>
-
-	<footer class="pied">
-		<a href="index.php" class="logo">VOLTA</a>
-		<nav class="pied__liens" aria-label="Liens du pied de page">
-			<a href="#catalogue" class="lien-souligne">Boutique</a>
-			<a href="customer_registration.php" class="lien-souligne">Créer un compte</a>
-			<a href="cart.php" class="lien-souligne">Panier</a>
-		</nav>
-		<p class="pied__copie">© <?= date('Y') ?> Volta. Tous droits réservés.</p>
-	</footer>
-
 	<!-- Aperçu produit -->
 	<dialog class="apercu" id="apercu" aria-labelledby="apercu-titre">
 		<button type="button" class="apercu__fermer" id="apercu-fermer" aria-label="Fermer l'aperçu">
@@ -282,8 +208,4 @@
 		</div>
 	</dialog>
 
-	<div class="toast" id="toast" role="status" aria-live="polite"></div>
-
-	<script src="assets/js/luxe.js"></script>
-</body>
-</html>
+<?php page_fin(['assets/js/accueil.js']); ?>
