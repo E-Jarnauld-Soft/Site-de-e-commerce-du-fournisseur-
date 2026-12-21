@@ -1,0 +1,141 @@
+<?php
+// Couche « catalogue » : toutes les lectures de produits passent par ici,
+// avec des requêtes préparées (aucune valeur du navigateur n'est collée dans le SQL).
+
+const CATALOGUE_PAR_PAGE = 9;
+
+const CATALOGUE_NOMS_FR = [
+    'Electronics'     => 'Électronique',
+    'Ladies Wear'     => 'Mode femme',
+    'Mens Wear'       => 'Mode homme',
+    'Kids Wear'       => 'Enfants',
+    'Home Appliances' => 'Maison',
+    'Sports'          => 'Sport',
+];
+
+function prix_fcfa($montant) {
+    // Milliers séparés par une espace, comme en français : 25 000 FCFA.
+    return number_format((int) $montant, 0, ',', ' ') . ' FCFA';
+}
+
+function catalogue_categories($conn) {
+    $res = mysqli_query($conn, "SELECT cat_id, cat_title FROM categories ORDER BY cat_id");
+    $liste = [];
+    while ($row = mysqli_fetch_assoc($res)) {
+        $liste[] = [
+            'id'  => (int) $row['cat_id'],
+            'nom' => CATALOGUE_NOMS_FR[$row['cat_title']] ?? $row['cat_title'],
+        ];
+    }
+    return $liste;
+}
+
+function catalogue_marques($conn) {
+    $res = mysqli_query($conn, "SELECT brand_id, brand_title FROM brands ORDER BY brand_title");
+    $liste = [];
+    while ($row = mysqli_fetch_assoc($res)) {
+        $liste[] = ['id' => (int) $row['brand_id'], 'nom' => $row['brand_title']];
+    }
+    return $liste;
+}
+
+function catalogue_formater($row) {
+    return [
+        'id'          => (int) $row['product_id'],
+        'titre'       => $row['product_title'],
+        'prix'        => (int) $row['product_price'],
+        'prix_texte'  => prix_fcfa($row['product_price']),
+        'image'       => 'assets/prod_images/' . $row['product_image'],
+        'categorie'   => CATALOGUE_NOMS_FR[$row['cat_title']] ?? $row['cat_title'],
+        'marque'      => $row['brand_title'],
+        'description' => $row['product_desc'],
+    ];
+}
+
+// $filtres : page, cat, brand, q, sort (price_asc | price_desc | pop)
+function catalogue_produits($conn, array $filtres) {
+    $where = [];
+    $types = '';
+    $params = [];
+
+    if (!empty($filtres['cat'])) {
+        $where[] = 'p.product_cat = ?';
+        $types .= 'i';
+        $params[] = (int) $filtres['cat'];
+    }
+    if (!empty($filtres['brand'])) {
+        $where[] = 'p.product_brand = ?';
+        $types .= 'i';
+        $params[] = (int) $filtres['brand'];
+    }
+    if (isset($filtres['q']) && trim($filtres['q']) !== '') {
+        $where[] = '(p.product_keywords LIKE ? OR p.product_title LIKE ?)';
+        $types .= 'ss';
+        $motif = '%' . trim($filtres['q']) . '%';
+        $params[] = $motif;
+        $params[] = $motif;
+    }
+    $sqlWhere = $where ? 'WHERE ' . implode(' AND ', $where) : '';
+
+    $ordres = [
+        'price_asc'  => 'p.product_price ASC, p.product_id ASC',
+        'price_desc' => 'p.product_price DESC, p.product_id ASC',
+        'pop'        => 'RAND()',
+    ];
+    $ordre = $ordres[$filtres['sort'] ?? ''] ?? 'p.product_id ASC';
+
+    // Nombre total (pour la pagination)
+    $stmt = mysqli_prepare($conn, "SELECT COUNT(*) FROM products p $sqlWhere");
+    if ($params) mysqli_stmt_bind_param($stmt, $types, ...$params);
+    mysqli_stmt_execute($stmt);
+    $total = (int) mysqli_fetch_row(mysqli_stmt_get_result($stmt))[0];
+
+    $pages = max(1, (int) ceil($total / CATALOGUE_PAR_PAGE));
+    $page = min(max(1, (int) ($filtres['page'] ?? 1)), $pages);
+    $debut = ($page - 1) * CATALOGUE_PAR_PAGE;
+
+    $sql = "SELECT p.*, c.cat_title, b.brand_title
+            FROM products p
+            LEFT JOIN categories c ON c.cat_id = p.product_cat
+            LEFT JOIN brands b ON b.brand_id = p.product_brand
+            $sqlWhere ORDER BY $ordre LIMIT ?, ?";
+    $stmt = mysqli_prepare($conn, $sql);
+    $typesPage = $types . 'ii';
+    $paramsPage = array_merge($params, [$debut, CATALOGUE_PAR_PAGE]);
+    mysqli_stmt_bind_param($stmt, $typesPage, ...$paramsPage);
+    mysqli_stmt_execute($stmt);
+    $res = mysqli_stmt_get_result($stmt);
+
+    $items = [];
+    while ($row = mysqli_fetch_assoc($res)) {
+        $items[] = catalogue_formater($row);
+    }
+    return ['items' => $items, 'total' => $total, 'page' => $page, 'pages' => $pages];
+}
+
+function catalogue_produit($conn, $id) {
+    $stmt = mysqli_prepare($conn, "SELECT p.*, c.cat_title, b.brand_title
+            FROM products p
+            LEFT JOIN categories c ON c.cat_id = p.product_cat
+            LEFT JOIN brands b ON b.brand_id = p.product_brand
+            WHERE p.product_id = ?");
+    $id = (int) $id;
+    mysqli_stmt_bind_param($stmt, 'i', $id);
+    mysqli_stmt_execute($stmt);
+    $row = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+    return $row ? catalogue_formater($row) : null;
+}
+
+// Tous les produits, pour le mur 3D du hero (ordre fixe).
+function catalogue_tous($conn) {
+    $res = mysqli_query($conn, "SELECT p.*, c.cat_title, b.brand_title
+            FROM products p
+            LEFT JOIN categories c ON c.cat_id = p.product_cat
+            LEFT JOIN brands b ON b.brand_id = p.product_brand
+            ORDER BY p.product_id");
+    $items = [];
+    while ($row = mysqli_fetch_assoc($res)) {
+        $items[] = catalogue_formater($row);
+    }
+    return $items;
+}

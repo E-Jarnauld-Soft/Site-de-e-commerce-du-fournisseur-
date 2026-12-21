@@ -1,176 +1,288 @@
-<?php 
+<?php
 	session_start();
-	if(isset($_SESSION['uid'])){
+	if (isset($_SESSION['uid'])) {
 		header('location:profile.php');
+		exit;
 	}
- ?>
+	require 'dbconnect.php';
+	require 'includes/catalogue.php';
+
+	function e($texte) {
+		return htmlspecialchars((string) $texte, ENT_QUOTES, 'UTF-8');
+	}
+
+	$produits   = catalogue_tous($conn);
+	$categories = catalogue_categories($conn);
+	$marques    = catalogue_marques($conn);
+
+	foreach ($categories as &$cat) {
+		$cat['total'] = catalogue_produits($conn, ['cat' => $cat['id']])['total'];
+	}
+	unset($cat);
+
+	// Mur 3D du hero : 4 colonnes, chacune avec ses produits + une tuile « univers ».
+	$colonnes = [[], [], [], []];
+	foreach ($produits as $i => $p) {
+		$colonnes[$i % 4][] = ['type' => 'produit', 'p' => $p];
+	}
+	foreach ($colonnes as $c => &$col) {
+		$cat = $categories[$c % count($categories)];
+		array_splice($col, ($c % 3) + 1, 0, [['type' => 'univers', 'nom' => $cat['nom'], 'num' => $c + 1]]);
+	}
+	unset($col);
+?>
 <!DOCTYPE html>
-<html>
+<html lang="fr">
 <head>
 	<meta charset="utf-8">
-	<title>Amaclone</title>
-	<link rel="stylesheet" type="text/css" href="http://kenwheeler.github.io/slick/slick/slick.css"/>
-	<link rel="stylesheet" type="text/css" href="http://kenwheeler.github.io/slick/slick/slick-theme.css"/>
-	<link rel="stylesheet" type="text/css" href="assets/bootstrap-3.3.6-dist/css/bootstrap.css">
-	<link rel="stylesheet" type="text/css" href="styles.css">
-	
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Amaclone — La galerie</title>
+	<meta name="description" content="Amaclone : une sélection d'objets d'exception, présentés comme dans une galerie.">
+	<link rel="icon" href="assets/images/fav.png">
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Inter:wght@300;400;500&display=swap">
+	<link rel="stylesheet" href="assets/css/luxe.css">
+	<script>document.documentElement.classList.add('js');</script>
 </head>
 <body>
-	
+	<a class="evitement" href="#catalogue">Aller au catalogue</a>
+	<div class="curseur" aria-hidden="true"></div>
 
-	<div class="navbar navbar-default navbar-fixed-top" id="topnav">
-		<div class="container-fluid">
-			<div class="navbar-header">
-				<a href="index.php" class="navbar-brand">Amaclone</a>
+	<!-- ═════════ En-tête ═════════ -->
+	<header class="entete" id="entete">
+		<nav class="entete__nav" aria-label="Navigation principale">
+			<a href="#catalogue" class="lien-nav">La galerie</a>
+			<a href="#univers" class="lien-nav">Univers</a>
+			<a href="#services" class="lien-nav">Services</a>
+		</nav>
+		<a href="index.php" class="logo" aria-label="Amaclone, accueil">AMACLONE</a>
+		<div class="entete__actions">
+			<button type="button" class="bouton-icone" id="ouvrir-recherche" aria-label="Rechercher">
+				<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+			</button>
+			<div class="compte">
+				<button type="button" class="bouton-icone" id="ouvrir-compte" aria-label="Mon compte" aria-expanded="false" aria-controls="panneau-compte">
+					<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>
+				</button>
+				<form class="panneau-compte" id="panneau-compte" hidden>
+					<p class="panneau-compte__titre">Espace client</p>
+					<label for="email">E-mail</label>
+					<input type="email" id="email" name="email" autocomplete="email" required>
+					<label for="password">Mot de passe</label>
+					<input type="password" id="password" name="password" autocomplete="current-password" required>
+					<p class="panneau-compte__erreur" id="erreur-connexion" role="alert"></p>
+					<button type="submit" class="bouton-or bouton-or--plein">Se connecter</button>
+					<a href="customer_registration.php" class="lien-souligne">Créer un compte</a>
+				</form>
+			</div>
+			<a href="cart.php" class="lien-panier">
+				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 13H6z"/><path d="M9 8a3 3 0 0 1 6 0"/></svg>
+				Panier <span class="lien-panier__nb" id="nb-panier">0</span>
+			</a>
+		</div>
+	</header>
+
+	<main>
+		<!-- ═════════ Hero : le mur 3D ═════════ -->
+		<section class="hero" id="hero" aria-labelledby="titre-hero">
+			<div class="mur" aria-hidden="true">
+				<div class="mur__inclinaison" id="mur-inclinaison">
+					<div class="mur__matrice">
+						<?php foreach ($colonnes as $c => $col): ?>
+						<div class="mur__colonne">
+							<div class="mur__piste<?= $c % 2 ? ' mur__piste--inverse' : '' ?>" style="--duree: <?= [46, 38, 54, 42][$c] ?>s">
+								<?php for ($copie = 0; $copie < 2; $copie++): foreach ($col as $tuile): ?>
+									<?php if ($tuile['type'] === 'produit'): $p = $tuile['p']; ?>
+									<div class="tuile">
+										<div class="tuile__visuel"><img src="<?= e($p['image']) ?>" alt="" loading="lazy"></div>
+										<div class="tuile__legende">
+											<span class="tuile__nom"><?= e($p['titre']) ?></span>
+											<span class="tuile__prix"><?= e($p['prix_texte']) ?></span>
+										</div>
+									</div>
+									<?php else: ?>
+									<div class="tuile tuile--univers">
+										<span class="tuile__num">N° 0<?= (int) $tuile['num'] ?></span>
+										<span class="tuile__univers"><?= e($tuile['nom']) ?></span>
+										<span class="tuile__filet"></span>
+									</div>
+									<?php endif; ?>
+								<?php endforeach; endfor; ?>
+							</div>
+						</div>
+						<?php endforeach; ?>
+					</div>
+				</div>
+			</div>
+			<div class="hero__voile" aria-hidden="true"></div>
+			<div class="hero__lueur" aria-hidden="true"></div>
+
+			<div class="hero__contenu">
+				<p class="surtitre entree" style="--d: .25s"><span class="surtitre__trait"></span>Collection Prestige <?= date('Y') + 1 ?></p>
+				<h1 class="hero__titre" id="titre-hero">
+					<span class="ligne"><span style="--d: .35s">Le catalogue,</span></span>
+					<span class="ligne"><span style="--d: .5s">comme une</span></span>
+					<span class="ligne"><span style="--d: .65s"><em>galerie.</em></span></span>
+				</h1>
+				<p class="hero__texte entree" style="--d: .9s">Chaque pièce exposée comme une œuvre. Parcourez nos <?= count($categories) ?> univers et laissez-vous guider par ce qui vous attire.</p>
+				<div class="hero__actions entree" style="--d: 1.05s">
+					<a href="#catalogue" class="bouton-or">Entrer dans la galerie
+						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+					</a>
+					<a href="customer_registration.php" class="lien-souligne">Créer un compte</a>
+				</div>
+				<dl class="chiffres entree" style="--d: 1.25s">
+					<div><dt>Pièces exposées</dt><dd><?= str_pad(count($produits), 2, '0', STR_PAD_LEFT) ?></dd></div>
+					<div><dt>Univers</dt><dd><?= str_pad(count($categories), 2, '0', STR_PAD_LEFT) ?></dd></div>
+					<div><dt>Maisons</dt><dd><?= str_pad(count($marques), 2, '0', STR_PAD_LEFT) ?></dd></div>
+				</dl>
 			</div>
 
-			<ul class="nav navbar-nav">
-				<li style="width:300px;left:10px;top:10px;"><input type="text" class="form-control" id="search" name=""></li>
-				<li style="top:10px;left:20px;"><button class="btn btn-primary" id="search_btn" name=""><span class='glyphicon glyphicon-search'></span></button></li>
-			</ul>
+			<a href="#univers" class="defiler entree" style="--d: 1.8s"><span class="defiler__trait"><span></span></span>Défiler</a>
+			<p class="indice-mur entree" style="--d: 2.4s" aria-hidden="true">
+				<svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg>Survolez le mur pour l'arrêter
+			</p>
+		</section>
 
-			<ul class="nav navbar-nav navbar-right">
-				<li id='shoppingcart'><a href="#" class="dropdown-toggle" data-toggle="dropdown"><span class="glyphicon glyphicon-shopping-cart"></span>Cart <span class="badge">0</span>	</a>
-					<div class="dropdown-menu" style="width: 400px;">
-						<div class="panel panel-success">
-							<div class="panel-heading">
-								<div class="row">
-									<div class="col-md-3">S. No.</div>
-									<div class="col-md-3">Product Image</div>
-									<div class="col-md-3">Product Name</div>
-									<div class="col-md-3">Price in $</div>
-								</div>
-							</div>
-							<div class="panel-body"></div>
-							<div class="panel-footer"></div>
-						</div>
-					</div>
+		<!-- ═════════ Bandeau défilant ═════════ -->
+		<div class="bandeau" aria-hidden="true">
+			<div class="bandeau__piste">
+				<?php for ($k = 0; $k < 4; $k++): foreach ($categories as $cat): ?>
+					<span><?= e($cat['nom']) ?></span><span class="bandeau__etoile">✦</span>
+				<?php endforeach; endfor; ?>
+			</div>
+		</div>
+
+		<!-- ═════════ Univers ═════════ -->
+		<section class="univers" id="univers" aria-labelledby="titre-univers">
+			<div class="section-tete reveal">
+				<p class="surtitre"><span class="surtitre__trait"></span>Nos univers</p>
+				<h2 class="titre-section" id="titre-univers">Six mondes, <em>une même exigence.</em></h2>
+			</div>
+			<ol class="univers__liste">
+				<?php foreach ($categories as $i => $cat): ?>
+				<li class="reveal" style="--i: <?= $i ?>">
+					<button type="button" class="univers__lien" data-filtre-cat="<?= (int) $cat['id'] ?>">
+						<span class="univers__num">N° 0<?= $i + 1 ?></span>
+						<span class="univers__nom"><?= e($cat['nom']) ?></span>
+						<span class="univers__total"><?= (int) $cat['total'] ?> pièce<?= $cat['total'] > 1 ? 's' : '' ?></span>
+						<svg class="univers__fleche" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+					</button>
 				</li>
-				<li><a href="#" class="dropdown-toggle" data-toggle="dropdown"><span class="glyphicon glyphicon-user"></span>Sign In</a>
-					<ul class="dropdown-menu">
-					<div style="width: 300px;">
-						<div class="panel panel-primary">
-							<div class="panel-heading">Login</div>
-							<div class="panel-heading">
-								<label for="email">Email</label>
-								<input type="email" class="form-control" id="email">
-								<label for="email">Password</label>
-								<input type="password" class="form-control" id="password">
-								<p><br></p>
-								<a href="#" style="color: white;list-style-type: none;">Forgot Password?</a>
-								<input type="submit" class="btn btn-success" style="float: right;bottom:12px;" id="login" value="Login" name="">
-							</div>
-							<div class="panel-footer" id="e_msg"></div>
+				<?php endforeach; ?>
+			</ol>
+		</section>
+
+		<!-- ═════════ Catalogue ═════════ -->
+		<section class="galerie" id="catalogue" aria-labelledby="titre-galerie">
+			<div class="galerie__tete reveal">
+				<div>
+					<p class="surtitre"><span class="surtitre__trait"></span>La galerie</p>
+					<h2 class="titre-section" id="titre-galerie">Toutes nos <em>pièces</em></h2>
+				</div>
+				<form class="recherche" id="form-recherche" role="search">
+					<label for="q" class="visuellement-cache">Rechercher une pièce</label>
+					<input type="search" id="q" name="q" placeholder="Rechercher une pièce, une maison…" autocomplete="off">
+					<button type="submit" aria-label="Lancer la recherche">
+						<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+					</button>
+				</form>
+			</div>
+
+			<div class="galerie__corps">
+				<aside class="filtres reveal" aria-label="Filtres">
+					<h3 class="filtres__titre">Univers</h3>
+					<ul class="filtres__liste" id="filtres-cat">
+						<li><button type="button" class="filtre est-actif" data-cat="" aria-pressed="true">Tout voir</button></li>
+						<?php foreach ($categories as $cat): ?>
+						<li><button type="button" class="filtre" data-cat="<?= (int) $cat['id'] ?>" aria-pressed="false"><?= e($cat['nom']) ?></button></li>
+						<?php endforeach; ?>
+					</ul>
+					<h3 class="filtres__titre">Maisons</h3>
+					<ul class="filtres__liste filtres__liste--marques" id="filtres-marque">
+						<li><button type="button" class="filtre est-actif" data-brand="" aria-pressed="true">Toutes</button></li>
+						<?php foreach ($marques as $m): ?>
+						<li><button type="button" class="filtre" data-brand="<?= (int) $m['id'] ?>" aria-pressed="false"><?= e($m['nom']) ?></button></li>
+						<?php endforeach; ?>
+					</ul>
+				</aside>
+
+				<div class="galerie__liste">
+					<div class="galerie__barre">
+						<p class="galerie__resultat" id="resultat" aria-live="polite"></p>
+						<div class="tri">
+							<label for="tri">Trier par</label>
+							<select id="tri">
+								<option value="">Sélection</option>
+								<option value="price_asc">Prix croissant</option>
+								<option value="price_desc">Prix décroissant</option>
+								<option value="pop">Popularité</option>
+							</select>
 						</div>
 					</div>
-				</ul>
-				
-				<li><a href="customer_registration.php">Sign Up</a></li>
-			</ul>
-		</div>
-	</div>
-		<br><br><br>
-	<!-- Slider Begins -->
-
-	 <div class="one-time">
-	    <div><img src="assets/images/car1.jpg"></div>
-	    <div><img src="assets/images/car2.jpg"></div>
-	    <div><img src="assets/images/car3.jpg"></div>
-  	</div>
-
-	<!-- Slider ends -->
-
-	<br>
-	<div class="container-fluid">
-		<div class="row">
-			<div class="col-md-1"></div>
-			<div class="col-md-2">
-			<div id="get_cat"></div>
-				<!--<div class="nav nav-pills nav-stacked">
-					<li class="active"><a href="#"><h4>Categories</h4></a></li>
-					<li><a href="#">Categories</a></li>
-					<li><a href="#">Categories</a></li>
-					<li><a href="#">Categories</a></li>
-					<li><a href="#">Categories</a></li>
-				</div>-->
-				<div id="get_brand"></div>
-				<!--<div class="nav nav-pills nav-stacked">
-					<li class="active"><a href="#"><h4>Brands</h4></a></li>
-					<li><a href="#">Categories</a></li>
-					<li><a href="#">Categories</a></li>
-					<li><a href="#">Categories</a></li>
-					<li><a href="#">Categories</a></li>
-				</div>-->
-			</div>
-			<div class="col-md-8">
-			<div class="row">
-					<div class="col-md-12" id="cartmsg">
-						
-					</div>
-				</div>
-				<div class="panel panel-info">
-					<div class="panel-heading text-center">--Featured Products--
-						<div class='pull-right'>
-								Sort: &nbsp;&nbsp;&nbsp;<a href="#" id='price_sort'>Price</a> | <a href="#" id='pop_sort'>Popularity</a>
-							</div>
-					</div>
-					<div class="panel-body">
-					<div id="get_product"></div>
-						<!--<div class="col-md-4">
-							<div class="panel panel-info">
-								<div class="panel-heading">Samsung Galaxy</div>
-								<div class="panel-body"><img src="assets/prod_images/samsung_galaxy.jpg"></div>
-								<div class="panel-heading">$500.00
-								<button class="btn btn-danger btn-xs" style="float:right;">Add to Cart</button>
-								</div>
-							</div>
-						</div>-->
-					</div>
-					<div class="panel-footer">&copy; 2017</div>
+					<div class="grille" id="grille"></div>
+					<nav class="pagination" id="pagination" aria-label="Pages du catalogue"></nav>
 				</div>
 			</div>
-			<div class="col-md-1"></div>
-		</div>
-		<div class="row">
-			<div class="col-md-12">
-				<center>
-					<ul class='pagination' id='pageno'>
-						
-					</ul>
-				</center>
+		</section>
+
+		<!-- ═════════ Services ═════════ -->
+		<section class="services" id="services" aria-labelledby="titre-services">
+			<div class="section-tete reveal">
+				<p class="surtitre"><span class="surtitre__trait"></span>L'expérience</p>
+				<h2 class="titre-section" id="titre-services">Le soin, <em>jusqu'au dernier détail.</em></h2>
 			</div>
+			<div class="services__grille">
+				<article class="service reveal" style="--i: 0">
+					<span class="service__num">01</span>
+					<h3>Livraison soignée</h3>
+					<p>Chaque commande est préparée à la main et suivie jusqu'à votre porte.</p>
+				</article>
+				<article class="service reveal" style="--i: 1">
+					<span class="service__num">02</span>
+					<h3>Emballage signature</h3>
+					<p>Un écrin pensé pour offrir, ou pour se faire plaisir comme on offre.</p>
+				</article>
+				<article class="service reveal" style="--i: 2">
+					<span class="service__num">03</span>
+					<h3>Paiement serein</h3>
+					<p>Carte bancaire ou Mobile Money, dans un parcours simple et protégé.</p>
+				</article>
+			</div>
+		</section>
+	</main>
 
-			<!-- Modal -->
-				
-				<div class="modal fade" id="prod_detail" tabindex="-1" role="dialog" aria-labelledby="myModalLabel">
-				  <div class="modal-dialog" role="document">
-				    <div class="modal-content">
-				      <div class="modal-header">
-				        <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-				        <h4 class="modal-title" id="myModalLabel">Product Details</h4>
-				      </div>
-				      <div class="modal-body" id='dynamic_content'>
-				        ...
-				      </div>
-				      <div class="modal-footer">
-				        <button type="button" class="btn btn-default" data-dismiss="modal">Close</button>
-				        
-				      </div>
-				    </div>
-				  </div>
-				</div>
+	<footer class="pied">
+		<a href="index.php" class="logo">AMACLONE</a>
+		<nav class="pied__liens" aria-label="Liens du pied de page">
+			<a href="#catalogue" class="lien-souligne">La galerie</a>
+			<a href="customer_registration.php" class="lien-souligne">Créer un compte</a>
+			<a href="cart.php" class="lien-souligne">Panier</a>
+		</nav>
+		<p class="pied__copie">© <?= date('Y') ?> Amaclone. Tous droits réservés.</p>
+	</footer>
 
-			 <!-- Modal ends-->
+	<!-- Aperçu produit -->
+	<dialog class="apercu" id="apercu" aria-labelledby="apercu-titre">
+		<button type="button" class="apercu__fermer" id="apercu-fermer" aria-label="Fermer l'aperçu">
+			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+		</button>
+		<div class="apercu__visuel"><img id="apercu-image" src="" alt=""></div>
+		<div class="apercu__infos">
+			<p class="surtitre" id="apercu-cat"></p>
+			<h2 class="apercu__titre" id="apercu-titre"></h2>
+			<p class="apercu__marque" id="apercu-marque"></p>
+			<p class="apercu__desc" id="apercu-desc"></p>
+			<p class="apercu__prix" id="apercu-prix"></p>
+			<button type="button" class="bouton-or" id="apercu-ajout">Ajouter au panier
+				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 13H6z"/><path d="M9 8a3 3 0 0 1 6 0"/></svg>
+			</button>
 		</div>
-	</div>
+	</dialog>
 
+	<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-
-
-	<script src="https://ajax.googleapis.com/ajax/libs/jquery/1.12.4/jquery.min.js"></script>
-	<script type="text/javascript" src="//code.jquery.com/jquery-migrate-1.2.1.min.js"></script>
-  	<script type="text/javascript" src="//cdn.jsdelivr.net/jquery.slick/1.6.0/slick.min.js"></script>
-	<script src="assets/bootstrap-3.3.6-dist/js/bootstrap.min.js"></script>
-	<script src="main.js"></script>
+	<script src="assets/js/luxe.js"></script>
 </body>
 </html>
