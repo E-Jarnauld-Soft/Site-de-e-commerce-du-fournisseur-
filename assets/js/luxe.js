@@ -1,4 +1,4 @@
-// Amaclone — page d'accueil « Luxe noir & or ».
+// Amaclone — page d'accueil (thème « Ivoire éditorial », voir assets/css/theme.css).
 // JavaScript moderne, sans jQuery ni Bootstrap.
 (function () {
 	'use strict';
