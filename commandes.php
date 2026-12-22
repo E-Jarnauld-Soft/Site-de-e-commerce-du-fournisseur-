@@ -14,14 +14,14 @@ page_debut(['titre' => 'Mes commandes', 'classe' => 'page-interieure']);
 ?>
 		<section class="page">
 			<header class="page__tete">
-				<p class="surtitre"><span class="surtitre__trait"></span>Espace client</p>
-				<h1 class="titre-section">Mes <em>commandes</em></h1>
+				<p class="pastille"><span class="pastille__point" aria-hidden="true"></span>Espace client</p>
+				<h1 class="titre-section">Mes <span class="accent">commandes</span></h1>
 			</header>
 
 			<?php if (!$commandes): ?>
 				<div class="vide">
 					<p class="vide__texte">Vous n'avez pas encore passé de commande.</p>
-					<div class="vide__actions"><a href="index.php#catalogue" class="bouton-or">Voir les appareils</a></div>
+					<div class="vide__actions"><a href="index.php#catalogue" class="bouton">Voir les appareils</a></div>
 				</div>
 			<?php else: ?>
 				<ol class="commandes">

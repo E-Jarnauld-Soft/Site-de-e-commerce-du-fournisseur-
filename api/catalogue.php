@@ -21,6 +21,15 @@ if ($action === 'produits') {
     exit;
 }
 
+// Tout le catalogue (28 appareils) et l'ordre des meilleures ventes, en un seul échange.
+if ($action === 'accueil') {
+    echo json_encode([
+        'produits' => catalogue_tous($conn),
+        'ventes'   => array_column(catalogue_meilleures_ventes($conn, 4), 'id'),
+    ], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
 if ($action === 'produit') {
     $produit = catalogue_produit($conn, $_GET['id'] ?? 0);
     if ($produit === null) {

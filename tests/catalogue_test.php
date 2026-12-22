@@ -56,6 +56,22 @@ verifier($detail !== null && $detail['titre'] === 'iPad', "le détail du produit
 verifier($detail['etat'] === 'reconditionne', "l'iPad est marqué reconditionné");
 verifier(catalogue_produit($conn, 999) === null, "un produit inexistant renvoie null");
 
+echo PHP_EOL . "Meilleures ventes" . PHP_EOL;
+// Une commande fictive : 50 Flip 6 (produit 16) doit le placer en tête.
+mysqli_query($conn, "INSERT INTO customer_order (uid, pid, p_name, p_price, p_qty, p_status, tr_id) VALUES (0, 16, 'Flip 6', 75000, 50, 'CONFIRMEE', 'TEST-VENTES')");
+$ventes = catalogue_meilleures_ventes($conn, 4);
+mysqli_query($conn, "DELETE FROM customer_order WHERE tr_id = 'TEST-VENTES'");
+verifier(count($ventes) === 4, "4 meilleures ventes");
+verifier($ventes[0]['id'] === 16, "le produit le plus commandé arrive en tête");
+verifier(count(array_unique(array_column($ventes, 'id'))) === 4, "aucun produit en double");
+verifier(count(catalogue_meilleures_ventes($conn, 99)) === 28, "jamais plus que le catalogue : les produits jamais vendus complètent la liste");
+verifier(isset(catalogue_tous($conn)[0]['mots']), "un produit expose ses mots-clés pour la recherche");
+$tous = catalogue_tous($conn);
+$avec = fn($mot) => count(array_filter($tous, fn($p) => str_contains($p['mots'], $mot)));
+verifier($avec('téléphone') === 7, "les 7 smartphones répondent à « téléphone »");
+verifier($avec('télévision') === 2, "les 2 TV répondent à « télévision »");
+verifier($avec('laptop') === 4, "les 4 ordinateurs répondent à « laptop »");
+
 verifier(prix_fcfa(25000) === '25 000 FCFA', "prix formaté en FCFA");
 verifier(prix_fcfa(700) === '700 FCFA', "petit prix formaté en FCFA");
 

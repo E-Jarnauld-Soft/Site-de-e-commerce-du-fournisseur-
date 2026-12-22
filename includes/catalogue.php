@@ -41,6 +41,7 @@ function catalogue_formater($row) {
         'marque'      => $row['brand_title'],
         'description' => $row['product_desc'],
         'etat'        => $row['product_condition'] ?? 'neuf',
+        'mots'        => $row['product_keywords'] ?? '',
     ];
 }
 
@@ -125,6 +126,27 @@ function catalogue_tous($conn) {
             LEFT JOIN categories c ON c.cat_id = p.product_cat
             LEFT JOIN brands b ON b.brand_id = p.product_brand
             ORDER BY p.product_id");
+    $items = [];
+    while ($row = mysqli_fetch_assoc($res)) {
+        $items[] = catalogue_formater($row);
+    }
+    return $items;
+}
+
+// Les produits les plus commandés d'abord (somme des quantités confirmées) ;
+// ceux qui n'ont jamais été vendus complètent la liste, du plus récent au plus ancien.
+function catalogue_meilleures_ventes($conn, $nombre = 4) {
+    $nombre = max(1, min((int) $nombre, 100));
+    $stmt = mysqli_prepare($conn, "SELECT p.*, c.cat_title, b.brand_title, COALESCE(v.vendus, 0) AS vendus
+            FROM products p
+            LEFT JOIN categories c ON c.cat_id = p.product_cat
+            LEFT JOIN brands b ON b.brand_id = p.product_brand
+            LEFT JOIN (SELECT pid, SUM(p_qty) AS vendus FROM customer_order GROUP BY pid) v ON v.pid = p.product_id
+            ORDER BY vendus DESC, p.product_id DESC
+            LIMIT ?");
+    mysqli_stmt_bind_param($stmt, 'i', $nombre);
+    mysqli_stmt_execute($stmt);
+    $res = mysqli_stmt_get_result($stmt);
     $items = [];
     while ($row = mysqli_fetch_assoc($res)) {
         $items[] = catalogue_formater($row);

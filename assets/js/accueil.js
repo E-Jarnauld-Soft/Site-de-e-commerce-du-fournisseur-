@@ -1,178 +1,161 @@
-// Volta — page d'accueil : mur 3D du hero, catalogue filtrable, aperçu produit.
-// Les outils communs (notification, API, panier…) viennent de commun.js.
+// Volta — page d'accueil, fidèle à la maquette du thème 3.
+// Le catalogue entier est chargé une fois ; la grille affiche ensuite au choix :
+// meilleures ventes (par défaut), tout, nouveautés, favoris, un rayon ou une recherche.
 (function () {
 	'use strict';
 
 	const { $, $$, echapper, notifier, ajouterAuPanier, mouvementReduit } = window.Volta;
+	const svg = (traces, taille = 20) => `<svg width="${taille}" height="${taille}" viewBox="0 0 24 24" aria-hidden="true">${traces}</svg>`;
+	const ICONE_PANIER = svg('<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M3 4h2l2.4 11h11l2-8H6.2"/>');
+	const ICONE_COEUR = svg('<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>');
+	const defiler = (el) => el.scrollIntoView({ behavior: mouvementReduit.matches ? 'auto' : 'smooth' });
+	const sansAccents = (t) => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+	const pluriel = (n) => n + (n > 1 ? ' appareils' : ' appareil');
 
-	const ICONE_SAC = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 13H6z"/><path d="M9 8a3 3 0 0 1 6 0"/></svg>';
-
-	/* ─── Recherche depuis l'en-tête ───────────────────────── */
-	$('#ouvrir-recherche').addEventListener('click', (e) => {
-		e.preventDefault();
-		$('#catalogue').scrollIntoView({ behavior: mouvementReduit.matches ? 'auto' : 'smooth' });
-		setTimeout(() => $('#q').focus({ preventScroll: true }), mouvementReduit.matches ? 0 : 700);
-	});
-
-	/* ─── Mur 3D : il suit la souris ───────────────────────── */
-	const hero = $('#hero');
-	const inclinaison = $('#mur-inclinaison');
-	let image = 0;
-	hero.addEventListener('mousemove', (e) => {
-		if (mouvementReduit.matches) return;
-		cancelAnimationFrame(image);
-		image = requestAnimationFrame(() => {
-			const r = hero.getBoundingClientRect();
-			const x = (e.clientX - r.left) / r.width - 0.5;
-			const y = (e.clientY - r.top) / r.height - 0.5;
-			inclinaison.style.setProperty('--rx', (x * 8).toFixed(2) + 'deg');
-			inclinaison.style.setProperty('--ry', (-y * 6).toFixed(2) + 'deg');
-		});
-	});
-	hero.addEventListener('mouseleave', () => {
-		inclinaison.style.setProperty('--rx', '0deg');
-		inclinaison.style.setProperty('--ry', '0deg');
-	});
-
-	/* ─── Catalogue ────────────────────────────────────────── */
-	const etat = { page: 1, cat: '', brand: '', q: '', sort: '' };
 	const grille = $('#grille');
-	const pagination = $('#pagination');
-	const resultat = $('#resultat');
-	let requeteEnCours = null;
+	const titre = $('#titre-catalogue');
+	const sousTitre = $('#sous-titre-catalogue');
+	const lienTout = $('#lien-tout');
 
-	function squelettes(n) {
-		grille.innerHTML = Array.from({ length: n }, () => `
-			<div class="carte carte--squelette" aria-hidden="true">
-				<div class="carte__visuel"></div>
-				<div class="squelette-ligne"></div>
-				<div class="squelette-ligne squelette-ligne--titre"></div>
-			</div>`).join('');
+	/* ─── Favoris : gardés dans ce navigateur ─────────────────── */
+	const CLE_FAVORIS = 'volta-favoris';
+	let favoris = new Set();
+	try { favoris = new Set(JSON.parse(localStorage.getItem(CLE_FAVORIS) || '[]').map(Number)); } catch { /* liste illisible : on repart de zéro */ }
+	const enregistrerFavoris = () => { try { localStorage.setItem(CLE_FAVORIS, JSON.stringify([...favoris])); } catch { /* navigation privée */ } };
+
+	/* ─── État, repris de l'adresse (?vue=…&cat=…&q=…) ────────── */
+	const url = new URLSearchParams(location.search);
+	const etat = { vue: url.get('vue') || 'ventes', cat: url.get('cat') || '', q: url.get('q') || '' };
+	let produits = [];
+	let ventes = [];
+
+	function selection() {
+		if (etat.q) {
+			const mots = sansAccents(etat.q).split(/\s+/).filter(Boolean);
+			return produits.filter((p) => {
+				const texte = sansAccents([p.titre, p.marque, p.categorie, p.mots, p.description].join(' '));
+				return mots.every((m) => texte.includes(m)) && (!etat.cat || p.categorie === nomRayon(etat.cat));
+			});
+		}
+		if (etat.cat) return produits.filter((p) => p.categorie === nomRayon(etat.cat));
+		if (etat.vue === 'tout') return produits;
+		if (etat.vue === 'nouveautes') return [...produits].sort((a, b) => b.id - a.id).slice(0, 8);
+		if (etat.vue === 'favoris') return produits.filter((p) => favoris.has(p.id));
+		return ventes.map((id) => produits.find((p) => p.id === id)).filter(Boolean);
+	}
+
+	function nomRayon(id) {
+		return $(`#recherche-rayon option[value="${CSS.escape(String(id))}"]`)?.textContent ?? '';
+	}
+
+	function entete(n) {
+		if (etat.q) return ['Résultats pour « ' + etat.q + ' »', pluriel(n) + (etat.cat ? ' dans « ' + nomRayon(etat.cat) + ' »' : '')];
+		if (etat.cat) return [nomRayon(etat.cat), pluriel(n) + ', neufs et reconditionnés'];
+		if (etat.vue === 'tout') return ['Tous nos produits', pluriel(n) + ', neufs et reconditionnés'];
+		if (etat.vue === 'nouveautes') return ['Nouveautés', 'Les derniers appareils arrivés chez Volta'];
+		if (etat.vue === 'favoris') return ['Mes favoris', n ? pluriel(n) + ' mis de côté' : 'Touchez le cœur d\'un produit pour le retrouver ici'];
+		return ['Meilleures ventes', 'Les produits que nos clients commandent le plus'];
 	}
 
 	function carte(p, i) {
+		const fav = favoris.has(p.id);
 		return `
-			<article class="carte" style="--i: ${i}">
-				<button type="button" class="carte__visuel" data-apercu="${p.id}" aria-label="Aperçu : ${echapper(p.titre)}">
-					<img src="${echapper(p.image)}" alt="" loading="lazy">
-					${p.etat === 'reconditionne' ? '<span class="carte__badge">Reconditionné</span>' : ''}
-					<span class="carte__voir">Aperçu</span>
-				</button>
-				<div>
-					<span class="carte__cat">${echapper(p.categorie)} · ${echapper(p.marque)}</span>
+			<article class="carte" style="--i: ${Math.min(i, 8)}">
+				<div class="carte__visuel">
+					<img src="${echapper(p.image)}" alt="${echapper(p.titre)}" loading="lazy">
+					<button type="button" class="carte__favori${fav ? ' est-favori' : ''}" data-favori="${p.id}" data-titre="${echapper(p.titre)}" aria-pressed="${fav}" aria-label="Ajouter ${echapper(p.titre)} aux favoris">${ICONE_COEUR}</button>
+				</div>
+				<div class="carte__infos">
+					<span class="carte__cat">${echapper(p.categorie)}${p.etat === 'reconditionne' ? ' · Reconditionné' : ''}</span>
 					<h3 class="carte__titre">${echapper(p.titre)}</h3>
-					<div class="carte__bas">
-						<span class="carte__prix">${echapper(p.prix_texte)}</span>
-						<button type="button" class="carte__ajout" data-ajout="${p.id}" data-titre="${echapper(p.titre)}" aria-label="Ajouter ${echapper(p.titre)} au panier">${ICONE_SAC}</button>
-					</div>
+				</div>
+				<div class="carte__bas">
+					<span class="carte__prix">${echapper(p.prix_texte)}</span>
+					<button type="button" class="carte__ajout" data-ajout="${p.id}" data-titre="${echapper(p.titre)}" aria-label="Ajouter ${echapper(p.titre)} au panier">${ICONE_PANIER}</button>
 				</div>
 			</article>`;
 	}
 
-	async function charger() {
-		squelettes(6);
-		const params = new URLSearchParams({ action: 'produits' });
-		Object.entries(etat).forEach(([cle, val]) => { if (val !== '' && val !== null) params.set(cle, val); });
-		requeteEnCours?.abort();
-		requeteEnCours = new AbortController();
-		try {
-			const rep = await fetch('api/catalogue.php?' + params, { signal: requeteEnCours.signal });
-			const donnees = await rep.json();
-			resultat.textContent = donnees.total + (donnees.total > 1 ? ' appareils' : ' appareil');
-			grille.innerHTML = donnees.items.length
-				? donnees.items.map(carte).join('')
-				: '<p class="galerie__vide">Aucun appareil ne correspond à votre recherche.</p>';
-			pagination.innerHTML = donnees.pages > 1
-				? Array.from({ length: donnees.pages }, (_, k) => k + 1).map((n) =>
-					`<button type="button" data-page="${n}"${n === donnees.page ? ' aria-current="page"' : ''}>${n}</button>`).join('')
-				: '';
-		} catch (err) {
-			if (err.name !== 'AbortError') {
-				grille.innerHTML = '<p class="galerie__vide">Le catalogue est momentanément indisponible.</p>';
-			}
-		}
-	}
+	function afficher() {
+		const liste = selection();
+		const [t, st] = entete(liste.length);
+		titre.textContent = t;
+		sousTitre.textContent = st;
+		lienTout.hidden = etat.vue === 'tout' && !etat.cat && !etat.q;
+		grille.innerHTML = liste.length
+			? liste.map(carte).join('')
+			: `<p class="catalogue__vide">${etat.vue === 'favoris' && !etat.q && !etat.cat ? 'Aucun favori pour le moment.' : 'Aucun appareil ne correspond à votre recherche.'}</p>`;
+		$$('.rayons__lien').forEach((a) => a.classList.toggle('est-actif', a.dataset.cat === etat.cat));
+		$('#recherche-rayon').value = etat.cat;
 
-	function choisirFiltre(groupe, valeur) {
-		const cle = groupe === 'cat' ? 'cat' : 'brand';
-		etat[cle] = valeur;
-		etat.page = 1;
-		$$(`[data-${cle}]`, $('.filtres')).forEach((b) => {
-			const actif = b.dataset[cle] === String(valeur);
-			b.classList.toggle('est-actif', actif);
-			b.setAttribute('aria-pressed', String(actif));
+		const adresse = new URL(location.href);
+		[['vue', etat.vue === 'ventes' ? '' : etat.vue], ['cat', etat.cat], ['q', etat.q]].forEach(([cle, val]) => {
+			if (val) adresse.searchParams.set(cle, val); else adresse.searchParams.delete(cle);
 		});
-		charger();
+		history.replaceState(null, '', adresse);
 	}
 
-	$('.filtres').addEventListener('click', (e) => {
-		const b = e.target.closest('.filtre');
-		if (!b) return;
-		if ('cat' in b.dataset) choisirFiltre('cat', b.dataset.cat);
-		else choisirFiltre('brand', b.dataset.brand);
+	function changer(nouveau, defilerVers = true) {
+		Object.assign(etat, nouveau);
+		if (!('q' in nouveau) || nouveau.q === '') $('#q').value = etat.q;
+		afficher();
+		if (defilerVers) defiler($('#catalogue'));
+	}
+
+	/* ─── Chargement ───────────────────────────────────────────── */
+	grille.innerHTML = Array.from({ length: 4 }, () => `
+		<div class="carte carte--squelette" aria-hidden="true">
+			<div class="carte__visuel"></div>
+			<div class="squelette-ligne"></div>
+			<div class="squelette-ligne squelette-ligne--titre"></div>
+		</div>`).join('');
+
+	fetch('api/catalogue.php?action=accueil')
+		.then((rep) => { if (!rep.ok) throw new Error(); return rep.json(); })
+		.then((donnees) => { produits = donnees.produits; ventes = donnees.ventes; afficher(); })
+		.catch(() => { grille.innerHTML = '<p class="catalogue__vide">Le catalogue est momentanément indisponible.</p>'; });
+
+	/* ─── Rayons, liens « Tout voir », nouveautés, favoris ─────── */
+	$$('.rayons__lien').forEach((a) => a.addEventListener('click', (e) => {
+		e.preventDefault();
+		changer({ cat: a.dataset.cat, q: '' });
+	}));
+	$('#recherche-rayon').addEventListener('change', (e) => changer({ cat: e.target.value }, false));
+	$$('[data-vue]').forEach((a) => a.addEventListener('click', (e) => {
+		e.preventDefault();
+		changer({ vue: a.dataset.vue, cat: '', q: '' });
+	}));
+	$('#lien-favoris').addEventListener('click', (e) => {
+		e.preventDefault();
+		changer({ vue: 'favoris', cat: '', q: '' });
 	});
 
-	$$('[data-filtre-cat]').forEach((b) => b.addEventListener('click', () => {
-		choisirFiltre('cat', b.dataset.filtreCat);
-		$('#catalogue').scrollIntoView({ behavior: mouvementReduit.matches ? 'auto' : 'smooth' });
-	}));
-
-	$('#tri').addEventListener('change', (e) => { etat.sort = e.target.value; etat.page = 1; charger(); });
-
-	let minuteurRecherche;
+	/* ─── Recherche de l'en-tête : filtre pendant la frappe ────── */
+	let minuteur;
 	$('#q').addEventListener('input', (e) => {
-		clearTimeout(minuteurRecherche);
-		minuteurRecherche = setTimeout(() => { etat.q = e.target.value.trim(); etat.page = 1; charger(); }, 300);
+		clearTimeout(minuteur);
+		minuteur = setTimeout(() => changer({ q: e.target.value.trim() }, false), 250);
 	});
 	$('#form-recherche').addEventListener('submit', (e) => {
 		e.preventDefault();
-		clearTimeout(minuteurRecherche);
-		etat.q = $('#q').value.trim(); etat.page = 1; charger();
+		clearTimeout(minuteur);
+		changer({ q: $('#q').value.trim() });
 	});
 
-	pagination.addEventListener('click', (e) => {
-		const b = e.target.closest('[data-page]');
-		if (!b) return;
-		etat.page = Number(b.dataset.page);
-		charger();
-		$('#catalogue').scrollIntoView({ behavior: mouvementReduit.matches ? 'auto' : 'smooth' });
-	});
-
-	/* ─── Panier : délégué à commun.js ────────────────────── */
+	/* ─── Boutons des cartes : panier et favoris ───────────────── */
 	grille.addEventListener('click', (e) => {
 		const ajout = e.target.closest('[data-ajout]');
 		if (ajout) { ajouterAuPanier(ajout.dataset.ajout, ajout.dataset.titre); return; }
-		const apercu = e.target.closest('[data-apercu]');
-		if (apercu) ouvrirApercu(apercu.dataset.apercu);
-	});
 
-	/* ─── Aperçu produit (élément <dialog>) ────────────────── */
-	const dialogue = $('#apercu');
-	let produitAffiche = null;
-	async function ouvrirApercu(id) {
-		try {
-			const rep = await fetch('api/catalogue.php?action=produit&id=' + encodeURIComponent(id));
-			if (!rep.ok) throw new Error();
-			const p = await rep.json();
-			produitAffiche = p;
-			$('#apercu-image').src = p.image;
-			$('#apercu-image').alt = p.titre;
-			$('#apercu-cat').textContent = p.categorie;
-			$('#apercu-titre').textContent = p.titre;
-			$('#apercu-marque').textContent = p.marque + (p.etat === 'reconditionne' ? ' · Reconditionné, testé et garanti 12 mois' : ' · Neuf, garanti 12 mois');
-			$('#apercu-desc').textContent = p.description;
-			$('#apercu-prix').textContent = p.prix_texte;
-			dialogue.showModal();
-		} catch {
-			notifier('Impossible d\'afficher ce produit pour le moment.');
-		}
-	}
-	$('#apercu-fermer').addEventListener('click', () => dialogue.close());
-	dialogue.addEventListener('click', (e) => { if (e.target === dialogue) dialogue.close(); });
-	$('#apercu-ajout').addEventListener('click', () => {
-		dialogue.close();
-		if (produitAffiche) ajouterAuPanier(produitAffiche.id, produitAffiche.titre);
+		const bouton = e.target.closest('[data-favori]');
+		if (!bouton) return;
+		const id = Number(bouton.dataset.favori);
+		const ajoute = !favoris.has(id);
+		if (ajoute) favoris.add(id); else favoris.delete(id);
+		enregistrerFavoris();
+		notifier(bouton.dataset.titre + (ajoute ? ' ajouté aux favoris' : ' retiré des favoris'));
+		if (etat.vue === 'favoris' && !etat.cat && !etat.q) { afficher(); return; }
+		bouton.classList.toggle('est-favori', ajoute);
+		bouton.setAttribute('aria-pressed', String(ajoute));
 	});
-
-	charger();
 })();

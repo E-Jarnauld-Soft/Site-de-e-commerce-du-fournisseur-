@@ -11,8 +11,8 @@ page_debut(['titre' => 'Créer un compte', 'classe' => 'page-interieure']);
 ?>
 		<section class="page page--etroite">
 			<header class="page__tete">
-				<p class="surtitre"><span class="surtitre__trait"></span>Bienvenue chez Volta</p>
-				<h1 class="titre-section">Créer votre <em>compte</em></h1>
+				<p class="pastille"><span class="pastille__point" aria-hidden="true"></span>Bienvenue chez Volta</p>
+				<h1 class="titre-section">Créer votre <span class="accent">compte</span></h1>
 				<p class="page__intro">Suivez vos commandes, retrouvez votre panier sur tous vos appareils et profitez de la garantie 12 mois.</p>
 			</header>
 
@@ -59,7 +59,7 @@ page_debut(['titre' => 'Créer un compte', 'classe' => 'page-interieure']);
 					</div>
 				</div>
 				<p class="formulaire__erreur" id="erreur-generale" role="alert"></p>
-				<button type="submit" class="bouton-or">Créer mon compte
+				<button type="submit" class="bouton">Créer mon compte
 					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
 				</button>
 			</form>

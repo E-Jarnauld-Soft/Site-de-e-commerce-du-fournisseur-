@@ -10,16 +10,16 @@ page_debut(['titre' => 'Mon panier', 'classe' => 'page-interieure']);
 ?>
 		<section class="page">
 			<header class="page__tete">
-				<p class="surtitre"><span class="surtitre__trait"></span>Votre sélection</p>
-				<h1 class="titre-section">Mon <em>panier</em></h1>
+				<p class="pastille"><span class="pastille__point" aria-hidden="true"></span>Votre sélection</p>
+				<h1 class="titre-section">Mon <span class="accent">panier</span></h1>
 			</header>
 
 			<?php if (!$client): ?>
 				<div class="vide">
 					<p class="vide__texte">Connectez-vous pour retrouver votre panier.</p>
 					<div class="vide__actions">
-						<button type="button" class="bouton-or" data-ouvrir-compte>Se connecter</button>
-						<a href="inscription.php" class="lien-souligne">Créer un compte</a>
+						<button type="button" class="bouton" data-ouvrir-compte>Se connecter</button>
+						<a href="inscription.php" class="bouton bouton--secondaire">Créer un compte</a>
 					</div>
 				</div>
 			<?php else: ?>
@@ -52,7 +52,7 @@ page_debut(['titre' => 'Mon panier', 'classe' => 'page-interieure']);
 						<div><dt>Livraison</dt><dd>Offerte à Douala et Yaoundé</dd></div>
 						<div class="recap__total"><dt>Total</dt><dd id="recap-total"><?= e($panier['total_texte']) ?></dd></div>
 					</dl>
-					<button type="button" class="bouton-or bouton-or--plein" id="commander">Valider la commande
+					<button type="button" class="bouton bouton--plein" id="commander">Valider la commande
 						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
 					</button>
 					<p class="recap__note">Paiement à la livraison, en espèces ou par Orange Money / MTN MoMo. Garantie 12 mois sur chaque appareil.</p>
@@ -61,16 +61,16 @@ page_debut(['titre' => 'Mon panier', 'classe' => 'page-interieure']);
 
 			<div class="vide" id="panier-vide" <?= $panier['lignes'] ? 'hidden' : '' ?>>
 				<p class="vide__texte">Votre panier est vide pour le moment.</p>
-				<div class="vide__actions"><a href="index.php#catalogue" class="bouton-or">Voir les appareils</a></div>
+				<div class="vide__actions"><a href="index.php#catalogue" class="bouton">Voir les appareils</a></div>
 			</div>
 
 			<div class="confirmation" id="confirmation" hidden tabindex="-1">
-				<p class="surtitre"><span class="surtitre__trait"></span>Commande confirmée</p>
-				<h2 class="titre-section">Merci, <em><?= e($client['prenom']) ?>.</em></h2>
+				<p class="pastille"><span class="pastille__point" aria-hidden="true"></span>Commande confirmée</p>
+				<h2 class="titre-section">Merci, <span class="accent"><?= e($client['prenom']) ?>.</span></h2>
 				<p class="confirmation__texte">Votre commande <strong id="confirmation-ref"></strong> d'un montant de <strong id="confirmation-total"></strong> est enregistrée. Nous vous appelons sous 24 h pour convenir de la livraison.</p>
 				<div class="vide__actions">
-					<a href="commandes.php" class="bouton-or">Suivre mes commandes</a>
-					<a href="index.php#catalogue" class="lien-souligne">Continuer mes achats</a>
+					<a href="commandes.php" class="bouton">Suivre mes commandes</a>
+					<a href="index.php#catalogue" class="bouton bouton--secondaire">Continuer mes achats</a>
 				</div>
 			</div>
 			<?php endif; ?>

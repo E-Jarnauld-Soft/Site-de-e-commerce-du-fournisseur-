@@ -16,7 +16,7 @@
 	const toast = $('#toast');
 	let minuteurToast;
 	function notifier(message) {
-		toast.textContent = message;
+		$('#toast-texte').textContent = message;
 		toast.classList.add('est-visible');
 		clearTimeout(minuteurToast);
 		minuteurToast = setTimeout(() => toast.classList.remove('est-visible'), 3200);
@@ -39,12 +39,6 @@
 		}
 		return corps;
 	}
-
-	/* ─── En-tête qui se densifie au défilement ────────────── */
-	const entete = $('#entete');
-	const majEntete = () => entete.classList.toggle('est-defile', window.scrollY > 40);
-	window.addEventListener('scroll', majEntete, { passive: true });
-	majEntete();
 
 	/* ─── Panneau du compte ────────────────────────────────── */
 	const boutonCompte = $('#ouvrir-compte');
@@ -111,29 +105,9 @@
 		try {
 			const panier = await api('api/panier.php?action=ajouter', { id: Number(id) });
 			majCompteur(panier.nombre);
-			notifier(`« ${titre} » est dans votre panier.`);
+			notifier(`${titre} ajouté au panier`);
 		} catch (err) {
 			notifier(err.message);
-		}
-	}
-
-	/* ─── Curseur ──────────────────────────────────────────── */
-	const curseur = $('.curseur');
-	if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
-		let cx = 0, cy = 0, px = 0, py = 0, actif = false;
-		document.addEventListener('mousemove', (e) => {
-			cx = e.clientX; cy = e.clientY;
-			if (!actif) { actif = true; px = cx; py = cy; curseur.classList.add('est-actif'); suivre(); }
-			curseur.classList.toggle('est-sur-lien', !!e.target.closest('a, button, select, input, .tuile'));
-		});
-		document.addEventListener('mouseleave', () => { curseur.classList.remove('est-actif'); actif = false; });
-		function suivre() {
-			if (!actif) return;
-			// Le cercle rattrape la souris avec un léger retard (interpolation).
-			const k = mouvementReduit.matches ? 1 : 0.18;
-			px += (cx - px) * k; py += (cy - py) * k;
-			curseur.style.transform = `translate(${px}px, ${py}px)`;
-			requestAnimationFrame(suivre);
 		}
 	}
 
