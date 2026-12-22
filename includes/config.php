@@ -16,6 +16,19 @@ function volta_lien_whatsapp(array $produit, $adresse, $numero = VOLTA_WHATSAPP)
     return 'https://wa.me/' . $chiffres . '?text=' . rawurlencode($message);
 }
 
+/** Lien WhatsApp de contact (sans produit), ou null tant qu'aucun numéro n'est réglé. */
+function volta_lien_contact($numero = VOLTA_WHATSAPP) {
+    $chiffres = preg_replace('/\D+/', '', (string) $numero);
+    return $chiffres === '' ? null : 'https://wa.me/' . $chiffres . '?text=' . rawurlencode('Bonjour Volta, ');
+}
+
+/** Numéro WhatsApp lisible, ex. « 6 99 00 00 00 » pour 237699000000. */
+function volta_numero_lisible($numero = VOLTA_WHATSAPP) {
+    $chiffres = preg_replace('/\D+/', '', (string) $numero);
+    if (strlen($chiffres) === 12 && str_starts_with($chiffres, '237')) $chiffres = substr($chiffres, 3);
+    return strlen($chiffres) === 9 ? preg_replace('/^(\d)(\d{2})(\d{2})(\d{2})(\d{2})$/', '$1 $2 $3 $4 $5', $chiffres) : $chiffres;
+}
+
 // Bannières du carrousel de l'accueil (3). Images : illustrations de assets/prod_images/.
 // fond : 'nuit' (bleu nuit), 'orange' ou 'bleu'.
 const VOLTA_BANNIERES = [

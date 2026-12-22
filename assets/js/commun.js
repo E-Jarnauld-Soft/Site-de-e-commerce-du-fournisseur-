@@ -50,8 +50,10 @@
 		if (ouvert) (panneau.querySelector('input, a, button'))?.focus();
 	}
 	boutonCompte.addEventListener('click', () => basculerCompte());
+	// Barre du bas (téléphone) : « Compte » ouvre le même panneau.
+	$$('[data-ouvrir-compte]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); basculerCompte(true); }));
 	document.addEventListener('click', (e) => {
-		if (!panneau.hidden && !e.target.closest('.compte')) basculerCompte(false);
+		if (!panneau.hidden && !e.target.closest('.compte') && !e.target.closest('[data-ouvrir-compte]')) basculerCompte(false);
 	});
 	document.addEventListener('keydown', (e) => {
 		if (e.key === 'Escape' && !panneau.hidden) { basculerCompte(false); boutonCompte.focus(); }
@@ -85,12 +87,14 @@
 	}
 
 	/* ─── Panier ───────────────────────────────────────────── */
-	const compteur = $('#nb-panier');
+	// Deux compteurs : en-tête et barre du bas (téléphone).
 	function majCompteur(nombre) {
-		compteur.textContent = nombre;
-		compteur.classList.remove('rebond');
-		void compteur.offsetWidth;                         // relance l'animation
-		compteur.classList.add('rebond');
+		$$('[data-nb-panier]').forEach((compteur) => {
+			compteur.textContent = nombre;
+			compteur.classList.remove('rebond');
+			void compteur.offsetWidth;                     // relance l'animation
+			compteur.classList.add('rebond');
+		});
 	}
 
 	async function ajouterAuPanier(id, titre, quantite = 1) {
@@ -240,6 +244,57 @@
 		});
 	}, { threshold: 0.15, rootMargin: '0px 0px -40px 0px' });
 	$$('.reveal').forEach((el) => observateur.observe(el));
+
+	/* ─── Volet « Catalogue » (rayons et sous-rayons) ─────────── */
+	const menu = $('#menu-catalogue');
+	let menuOuvreur = null;
+	function basculerMenu(ouvrir) {
+		menu.hidden = !ouvrir;
+		document.body.classList.toggle('sans-defilement', ouvrir);
+		$$('[data-ouvrir-menu]').forEach((b) => b.setAttribute('aria-expanded', String(ouvrir)));
+		if (ouvrir) {
+			menuOuvreur = document.activeElement;
+			menu.querySelector('[data-fermer-menu].icone-bouton').focus();
+		} else if (menuOuvreur) {
+			menuOuvreur.focus();
+		}
+	}
+	if (menu) {
+		$$('[data-ouvrir-menu]').forEach((b) => b.addEventListener('click', () => basculerMenu(true)));
+		$$('[data-fermer-menu]').forEach((b) => b.addEventListener('click', () => basculerMenu(false)));
+		document.addEventListener('keydown', (e) => {
+			if (menu.hidden) return;
+			if (e.key === 'Escape') basculerMenu(false);
+			if (e.key === 'Tab') {
+				const focusables = $$('#menu-catalogue a[href], #menu-catalogue button, #menu-catalogue summary');
+				const premier = focusables[0], dernier = focusables[focusables.length - 1];
+				if (e.shiftKey && document.activeElement === premier) { e.preventDefault(); dernier.focus(); }
+				else if (!e.shiftKey && document.activeElement === dernier) { e.preventDefault(); premier.focus(); }
+			}
+		});
+		// Un lien vers une ancre de la page courante (ex. Super deals) referme le volet.
+		menu.addEventListener('click', (e) => { if (e.target.closest('a[href*="#"]')) basculerMenu(false); });
+	}
+
+	/* ─── Recherche à la voix (micro affiché seulement si le navigateur sait faire) ── */
+	const Reconnaissance = window.SpeechRecognition || window.webkitSpeechRecognition;
+	const micro = $('#micro');
+	if (Reconnaissance && micro) {
+		micro.hidden = false;
+		micro.addEventListener('click', () => {
+			const ecoute = new Reconnaissance();
+			ecoute.lang = 'fr-FR';
+			ecoute.interimResults = false;
+			micro.classList.add('est-actif');
+			ecoute.onresult = (e) => {
+				$('#q').value = e.results[0][0].transcript;
+				$('#form-recherche').submit();
+			};
+			ecoute.onerror = () => notifier('Micro indisponible : tapez votre recherche.');
+			ecoute.onend = () => micro.classList.remove('est-actif');
+			ecoute.start();
+		});
+	}
 
 	window.Volta = { $, $$, echapper, notifier, api, ajouterAuPanier, majCompteur, mouvementReduit, connecte, favoris, carte, mettreDeCote, fermerVolet };
 })();
