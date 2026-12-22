@@ -1,5 +1,5 @@
 // Volta — code partagé par toutes les pages (chargé avant le script propre à la page).
-// Expose window.Volta : { $, $$, echapper, notifier, api, ajouterAuPanier, majCompteur, mouvementReduit }.
+// Expose window.Volta : { $, $$, echapper, notifier, api, ajouterAuPanier, majCompteur, mouvementReduit, connecte, favoris, carte }.
 (function () {
 	'use strict';
 
@@ -111,6 +111,61 @@
 		}
 	}
 
+	/* ─── Favoris : gardés dans ce navigateur ─────────────── */
+	const CLE_FAVORIS = 'volta-favoris';
+	const favoris = new Set();
+	try { JSON.parse(localStorage.getItem(CLE_FAVORIS) || '[]').map(Number).forEach((id) => favoris.add(id)); } catch { /* liste illisible : on repart de zéro */ }
+	const enregistrerFavoris = () => { try { localStorage.setItem(CLE_FAVORIS, JSON.stringify([...favoris])); } catch { /* navigation privée */ } };
+
+	/* ─── Carte produit (accueil, catégories) ──────────────── */
+	const svg = (traces, taille = 20) => `<svg width="${taille}" height="${taille}" viewBox="0 0 24 24" aria-hidden="true">${traces}</svg>`;
+	const ICONE_PANIER = svg('<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M3 4h2l2.4 11h11l2-8H6.2"/>');
+	const ICONE_COEUR = svg('<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>');
+
+	/** HTML d'une carte. bouton : 'icone' (accueil) ou 'texte' (« Ajouter au panier », page catégorie). */
+	function carte(p, i = 0, bouton = 'icone') {
+		const fav = favoris.has(p.id);
+		const titre = echapper(p.titre);
+		const epuise = p.en_stock === false;
+		const ajout = bouton === 'texte'
+			? `<button type="button" class="bouton bouton--plein carte__ajout-texte" data-ajout="${p.id}" data-titre="${titre}"${epuise ? ' disabled' : ''}>${ICONE_PANIER}${epuise ? 'Épuisé' : 'Ajouter au panier'}</button>`
+			: `<button type="button" class="carte__ajout" data-ajout="${p.id}" data-titre="${titre}" aria-label="Ajouter ${titre} au panier"${epuise ? ' disabled' : ''}>${ICONE_PANIER}</button>`;
+		return `
+			<article class="carte${bouton === 'texte' ? ' carte--rayon' : ''}" style="--i: ${Math.min(i, 8)}">
+				<div class="carte__visuel">
+					${p.remise_pct ? `<span class="carte__remise">-${p.remise_pct} %</span>` : ''}
+					<img src="${echapper(p.image)}" alt="${titre}" loading="lazy">
+					<button type="button" class="carte__favori${fav ? ' est-favori' : ''}" data-favori="${p.id}" data-titre="${titre}" aria-pressed="${fav}" aria-label="Ajouter ${titre} aux favoris">${ICONE_COEUR}</button>
+				</div>
+				<div class="carte__infos">
+					<span class="carte__cat">${echapper(p.categorie)}${p.etat === 'reconditionne' ? ' · Reconditionné' : p.etat === 'occasion' ? ' · Occasion' : ''}</span>
+					<h3 class="carte__titre">${titre}</h3>
+				</div>
+				<div class="carte__bas">
+					<span class="carte__prix">${echapper(p.prix_texte)}${p.ancien_prix_texte ? `<s class="carte__ancien">${echapper(p.ancien_prix_texte)}</s>` : ''}</span>
+					${bouton === 'texte' ? '' : ajout}
+				</div>
+				${bouton === 'texte' ? ajout : ''}
+			</article>`;
+	}
+
+	// Boutons des cartes, où qu'elles soient : panier et favoris.
+	// Un changement de favori est annoncé par l'événement « volta:favori » (l'accueil s'en sert).
+	document.addEventListener('click', (e) => {
+		const boutonAjout = e.target.closest('[data-ajout]');
+		if (boutonAjout) { ajouterAuPanier(boutonAjout.dataset.ajout, boutonAjout.dataset.titre); return; }
+		const boutonFavori = e.target.closest('[data-favori]');
+		if (!boutonFavori) return;
+		const id = Number(boutonFavori.dataset.favori);
+		const ajoute = !favoris.has(id);
+		if (ajoute) favoris.add(id); else favoris.delete(id);
+		enregistrerFavoris();
+		notifier(boutonFavori.dataset.titre + (ajoute ? ' ajouté aux favoris' : ' retiré des favoris'));
+		boutonFavori.classList.toggle('est-favori', ajoute);
+		boutonFavori.setAttribute('aria-pressed', String(ajoute));
+		document.dispatchEvent(new CustomEvent('volta:favori', { detail: { id, ajoute } }));
+	});
+
 	/* ─── Apparition au défilement ─────────────────────────── */
 	const observateur = new IntersectionObserver((entrees) => {
 		entrees.forEach((entree) => {
@@ -122,5 +177,5 @@
 	}, { threshold: 0.15, rootMargin: '0px 0px -40px 0px' });
 	$$('.reveal').forEach((el) => observateur.observe(el));
 
-	window.Volta = { $, $$, echapper, notifier, api, ajouterAuPanier, majCompteur, mouvementReduit, connecte };
+	window.Volta = { $, $$, echapper, notifier, api, ajouterAuPanier, majCompteur, mouvementReduit, connecte, favoris, carte };
 })();

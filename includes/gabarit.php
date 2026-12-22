@@ -33,12 +33,18 @@ function icone($nom, $taille = 20) {
 
 function page_debut(array $o = []) {
     global $conn;
-    $titre = isset($o['titre']) ? $o['titre'] . ' — Volta' : 'Volta — High-tech neuf et reconditionné';
-    $description = $o['description'] ?? 'Volta : smartphones, ordinateurs, audio, TV et gaming, neufs ou reconditionnés et garantis. Livraison rapide, paiement Mobile Money.';
+    $titre = isset($o['titre']) ? $o['titre'] . ' — Volta' : 'Volta — Votre boutique en ligne au Cameroun';
+    $description = $o['description'] ?? 'Volta : téléphones, électroménager, informatique, maison, beauté et mode. Livraison rapide, paiement Mobile Money.';
     $client = client_connecte();
     $nb_panier = $client ? panier_nombre($conn, $client['id']) : 0;
-    $rayons = catalogue_categories($conn);
-    $rayon_actif = (int) ($_GET['cat'] ?? 0);
+    $rayons = catalogue_rayons($conn);
+    // Rayon actif : celui de la catégorie affichée (categorie.php?c=…), qu'elle soit un rayon ou un sous-rayon.
+    $slug = is_string($_GET['c'] ?? null) ? $_GET['c'] : '';
+    $rayon_actif = '';
+    foreach ($rayons as $r) {
+        if ($r['slug'] === $slug || in_array($slug, array_column($r['enfants'], 'slug'), true)) $rayon_actif = $r['slug'];
+    }
+    $recherche = is_string($_GET['q'] ?? null) ? mb_substr($_GET['q'], 0, 80) : '';
     $annonces = ['Paiement Mobile Money accepté', 'Livraison à Douala et Yaoundé', 'Nouveautés chaque semaine', 'Retours simples'];
     ?>
 <!DOCTYPE html>
@@ -72,19 +78,19 @@ function page_debut(array $o = []) {
 		<div class="entete__ligne">
 			<a href="index.php" class="logo" aria-label="Volta, accueil"><span class="logo__marque" aria-hidden="true">V</span>Volta</a>
 
-			<form class="recherche" id="form-recherche" action="index.php#catalogue" method="get" role="search">
+			<form class="recherche" id="form-recherche" action="categorie.php" method="get" role="search">
 				<label for="recherche-rayon" class="visuellement-cache">Rayon</label>
 				<span class="recherche__rayon">
-					<select id="recherche-rayon" name="cat">
+					<select id="recherche-rayon" name="c">
 						<option value="">Toutes catégories</option>
 						<?php foreach ($rayons as $r): ?>
-						<option value="<?= (int) $r['id'] ?>"<?= $rayon_actif === (int) $r['id'] ? ' selected' : '' ?>><?= e($r['nom']) ?></option>
+						<option value="<?= e($r['slug']) ?>"<?= $rayon_actif === $r['slug'] ? ' selected' : '' ?>><?= e($r['nom']) ?></option>
 						<?php endforeach; ?>
 					</select>
 					<?= icone('chevron', 16) ?>
 				</span>
 				<label for="q" class="visuellement-cache">Rechercher un appareil</label>
-				<input type="search" id="q" name="q" value="<?= e(mb_substr($_GET['q'] ?? '', 0, 80)) ?>" placeholder="Rechercher un produit, une marque…" autocomplete="off">
+				<input type="search" id="q" name="q" value="<?= e($recherche) ?>" placeholder="Rechercher un produit, une marque…" autocomplete="off">
 				<button type="submit" class="recherche__bouton" aria-label="Lancer la recherche"><?= icone('recherche', 18) ?></button>
 			</form>
 
@@ -123,7 +129,7 @@ function page_debut(array $o = []) {
 
 		<nav class="rayons" aria-label="Rayons">
 			<?php foreach ($rayons as $r): ?>
-			<a href="index.php?cat=<?= (int) $r['id'] ?>#catalogue" class="rayons__lien<?= $rayon_actif === (int) $r['id'] ? ' est-actif' : '' ?>" data-cat="<?= (int) $r['id'] ?>"><?= e($r['nom']) ?></a>
+			<a href="categorie.php?c=<?= e(rawurlencode($r['slug'])) ?>" class="rayons__lien<?= $rayon_actif === $r['slug'] ? ' est-actif' : '' ?>"<?= $rayon_actif === $r['slug'] ? ' aria-current="page"' : '' ?>><?= e($r['nom']) ?></a>
 			<?php endforeach; ?>
 		</nav>
 	</header>

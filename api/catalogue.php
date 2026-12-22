@@ -30,6 +30,42 @@ if ($action === 'accueil') {
     exit;
 }
 
+// Arbre des rayons et sous-rayons (menu « Tout le catalogue »).
+if ($action === 'rayons') {
+    echo json_encode(catalogue_rayons($conn), JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+// Liste filtrée d'une catégorie (page categorie.php).
+//   ?c=<slug>&q=&marque[]=&etat[]=&attr[Mémoire][]=&prix_min=&prix_max=&dispo=1&tri=&page=&par_page=
+if ($action === 'liste') {
+    $categorie = null;
+    if (($_GET['c'] ?? '') !== '') {
+        $categorie = catalogue_categorie_par_slug($conn, mb_substr((string) $_GET['c'], 0, 80));
+        if ($categorie === null) {
+            http_response_code(404);
+            echo json_encode(['erreur' => 'Catégorie introuvable'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+    }
+    $tableau = fn($cle) => is_array($_GET[$cle] ?? null) ? $_GET[$cle] : [];
+    $resultat = catalogue_filtrer($conn, [
+        'ids'       => $categorie['ids'] ?? [],
+        'q'         => is_string($_GET['q'] ?? null) ? $_GET['q'] : '',
+        'marques'   => $tableau('marque'),
+        'etats'     => $tableau('etat'),
+        'attributs' => $tableau('attr'),
+        'prix_min'  => $_GET['prix_min'] ?? null,
+        'prix_max'  => $_GET['prix_max'] ?? null,
+        'dispo'     => ($_GET['dispo'] ?? '') === '1',
+        'tri'       => is_string($_GET['tri'] ?? null) ? $_GET['tri'] : '',
+        'page'      => is_numeric($_GET['page'] ?? null) ? $_GET['page'] : 1,
+        'par_page'  => is_numeric($_GET['par_page'] ?? null) ? $_GET['par_page'] : 40,
+    ]);
+    echo json_encode(['categorie' => $categorie] + $resultat, JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
 if ($action === 'produit') {
     $produit = catalogue_produit($conn, $_GET['id'] ?? 0);
     if ($produit === null) {
