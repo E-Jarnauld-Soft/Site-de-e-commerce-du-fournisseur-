@@ -371,6 +371,26 @@ Chacun sera découpé en tâches de la même forme (test, échec, code, succès,
   - à 390 px de large, la page n'a aucun défilement horizontal (contrôle dans Chrome) ;
   - toutes les pages existantes (panier, inscription, commandes) gardent un en-tête cohérent.
 
+#### Découpage (22/12/2026)
+
+**Tâche 6.1 : données de l'accueil (migration 009, `includes/accueil.php`)**
+- Migration 009 : fin de deal de démonstration (31/01/2027) sur les produits remisés.
+- `accueil_super_deals($conn, $n = 10)` : deals en cours seulement (`product_deal_fin > NOW()`), en stock, la fin la plus proche d'abord.
+- `accueil_categories($conn)` : les 12 ronds de la maquette (sous-rayons dans l'ordre de `ACCUEIL_CATEGORIES`), avec l'image d'un de leurs produits.
+- `accueil_rangees($conn, $n = 5)` : une rangée par rayon non vide.
+- `accueil_marques($conn)` : marques qui ont des produits (sauf « Générique »).
+- `VOLTA_BANNIERES` (3 bannières) dans `includes/config.php`.
+- Tests `tests/accueil_test.php`.
+
+**Tâche 6.2 : en-tête, pied de page et téléphone (toutes les pages)**
+- Bandeau bleu nuit, logo « Volta CAMEROUN », recherche avec micro (caché sans `webkitSpeechRecognition`/`SpeechRecognition`), « Bonjour / Mon compte », barre bleue « Tout le catalogue » + rayons, ligne promo.
+- Volet « Catalogue » (rayons dépliables → sous-rayons), ouvert par « Tout le catalogue » et, sur téléphone, par le bouton menu et la barre du bas.
+- Garanties, pied de page, bulle WhatsApp (seulement si `VOLTA_WHATSAPP` est rempli), barre de navigation du bas sur téléphone.
+- Tests HTTP `tests/parcours_accueil.sh` (chaque page a l'en-tête, le volet et le pied) ; contrôle à 390 px dans Chrome.
+
+**Tâche 6.3 : page d'accueil**
+- Carrousel (3 bannières, défilement arrêté sous `prefers-reduced-motion`, au survol et au focus ; flèches, points, clavier), deux tuiles, 12 ronds, Super deals avec compte à rebours, une rangée par rayon, deux bannières, marques, « Pour vous » (vues ventes / tout / nouveautés / favoris conservées).
+
 ---
 
 ## Ordre et estimation

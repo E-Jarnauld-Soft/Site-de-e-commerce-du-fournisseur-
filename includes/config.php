@@ -15,3 +15,35 @@ function volta_lien_whatsapp(array $produit, $adresse, $numero = VOLTA_WHATSAPP)
     $message = "Bonjour Volta, je souhaite commander : {$produit['titre']} à {$produit['prix_texte']}.\n$adresse";
     return 'https://wa.me/' . $chiffres . '?text=' . rawurlencode($message);
 }
+
+// Bannières du carrousel de l'accueil (3). Images : illustrations de assets/prod_images/.
+// fond : 'nuit' (bleu nuit), 'orange' ou 'bleu'.
+const VOLTA_BANNIERES = [
+    [
+        'tag'    => "Fête de fin d'année · jusqu'à -30 %",
+        'titre'  => 'Équipez votre maison sans vous ruiner.',
+        'texte'  => 'Réfrigérateurs, cuisinières, machines à laver : payez à la livraison, en une ou plusieurs fois.',
+        'bouton' => 'Je découvre',
+        'lien'   => 'categorie.php?c=electromenager',
+        'fond'   => 'nuit',
+        'images' => ['illustrations/refrigerateur.svg', 'illustrations/machine-a-laver.svg', 'illustrations/micro-ondes.svg'],
+    ],
+    [
+        'tag'    => 'Nouveautés smartphones',
+        'titre'  => 'Le bon téléphone, au bon prix.',
+        'texte'  => 'Tecno, Infinix, Samsung, iPhone : livrés en 48 h à Douala et Yaoundé, payables en 3 fois dès 50 000 FCFA.',
+        'bouton' => 'Voir les smartphones',
+        'lien'   => 'categorie.php?c=smartphones',
+        'fond'   => 'bleu',
+        'images' => ['illustrations/iphone-13.svg', 'illustrations/spark-20.svg', 'illustrations/galaxy-a15.svg'],
+    ],
+    [
+        'tag'    => 'Son et image',
+        'titre'  => 'Le grand écran à la maison.',
+        'texte'  => 'Téléviseurs, enceintes et casques pour profiter des matchs et des films en famille.',
+        'bouton' => 'Je découvre',
+        'lien'   => 'categorie.php?c=electronique',
+        'fond'   => 'orange',
+        'images' => ['illustrations/tv-43-crystal.svg', 'illustrations/flip-6.svg', 'illustrations/wh-ch520.svg'],
+    ],
+];
