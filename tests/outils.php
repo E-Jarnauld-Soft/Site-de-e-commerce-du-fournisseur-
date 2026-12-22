@@ -32,6 +32,7 @@ function nettoyer_client_test($conn, $email) {
             $conn->query("DELETE e FROM commande_etapes e JOIN commandes c ON c.id = e.commande_id WHERE c.uid = $uid");
         }
         $conn->query("DELETE FROM commandes WHERE uid = $uid");
+        $conn->query("DELETE FROM avis WHERE user_id = $uid");
         $conn->query("DELETE FROM user_info WHERE user_id = $uid");
     }
 }

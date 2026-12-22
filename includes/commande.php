@@ -2,6 +2,7 @@
 // Commande : zones de livraison, calcul des montants, passage de commande, historique.
 // Aucun montant n'est jamais lu depuis le navigateur : tout est recalculé ici.
 require_once __DIR__ . '/panier.php';
+require_once __DIR__ . '/suivi.php';
 
 const COMMANDE_SEUIL_PREPAIEMENT = 150000;
 const COMMANDE_TAUX_PREPAIEMENT = 20;          // %
@@ -166,7 +167,7 @@ function commande_passer($conn, $uid, array $choix) {
             $ligne->bind_param('iisii', $commande_id, $l['id'], $l['titre'], $l['prix'], $l['quantite']);
             $ligne->execute();
         }
-        if (function_exists('commande_ajouter_etape')) commande_ajouter_etape($conn, $commande_id, $statut);
+        commande_ajouter_etape($conn, $commande_id, $statut);
         $vider = $conn->prepare('DELETE FROM cart WHERE user_id = ?');
         $vider->bind_param('i', $uid);
         $vider->execute();

@@ -345,6 +345,21 @@ Chacun sera découpé en tâches de la même forme (test, échec, code, succès,
   - la commande d'un autre client n'est pas visible ;
   - chaque changement ajoute une étape datée.
 
+#### Découpage (22/12/2026)
+
+**Tâche 5.1 : migration 008, `includes/suivi.php`**
+- `commande_etapes(id, commande_id, statut, note, cree_le)` ; colonne `user_info.est_admin` (0 par défaut, mise à 1 à la main par Christian) ; étape initiale reprise pour les commandes existantes.
+- Ordre : `en_attente_paiement` (ajouté au lot 4) → `confirmee` → `preparee` → `en_livraison` → `livree`. On peut sauter une étape en avant, jamais revenir ; `annulee` possible tant que la commande n'est pas livrée, et l'annulation remet le stock.
+- `commande_changer_statut`, `commande_ajouter_etape`, `commande_etapes`, `commande_statuts_suivants`, `est_admin`, `commandes_admin($conn, $statut = '')`.
+- Avis : `avis_peut_noter($conn, $uid, $pid)` (produit d'une commande livrée, pas encore noté), `avis_publier($conn, $uid, $pid, $note, $texte)`.
+- Tests `tests/suivi_test.php`.
+
+**Tâche 5.2 : pages**
+- `suivi.php?ref=` (écran 8 : jalons datés, articles, livraison et paiement, aide WhatsApp ; 404 si ce n'est pas la commande du client).
+- `admin-commandes.php` (à la racine : le gabarit utilise des liens relatifs) : 404 pour qui n'est pas administrateur ; liste filtrée par statut, formulaire POST + jeton CSRF pour changer le statut.
+- Formulaire d'avis dans l'onglet « Avis » de `produit.php` quand `avis_peut_noter` ; `api/avis.php`.
+- Tests HTTP `tests/parcours_suivi.sh`.
+
 ### Lot 6 : accueil et téléphone
 - **Nouveaux éléments :**
   - en-tête de la maquette : bandeau bleu nuit, recherche avec micro (`webkitSpeechRecognition` si le navigateur l'a ; sinon le micro est caché), « Bonjour / Mon compte », barre bleue « Tout le catalogue » + rayons, ligne « Livraison offerte dès 50 000 FCFA » ;
