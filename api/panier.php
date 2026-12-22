@@ -7,7 +7,6 @@
 //   POST api/panier.php?action=code           {code}  → panier, ou 422 {erreur, panier}
 //   POST api/panier.php?action=retirer_code
 // Le code promo est gardé en session ($_SESSION['code_promo']) et revalidé à chaque calcul.
-//   POST api/panier.php?action=commander      → {reference, total}
 // Les POST exigent l'en-tête X-CSRF.  Le prix n'est JAMAIS lu depuis la requête.
 require __DIR__ . '/../dbconnect.php';
 require __DIR__ . '/../includes/session.php';
@@ -52,10 +51,6 @@ switch ($action) {
     case 'retirer_code':
         unset($_SESSION['code_promo']);
         break;
-    case 'commander':
-        $commande = panier_commander($conn, $uid);
-        if ($commande === null) repondre(['erreur' => 'Votre panier est vide.'], 422);
-        repondre(['ok' => true, 'total_texte' => prix_fcfa($commande['total'])] + $commande);
     default:
         repondre(['erreur' => 'Action inconnue.'], 400);
 }

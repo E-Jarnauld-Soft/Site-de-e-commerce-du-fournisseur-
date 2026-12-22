@@ -318,6 +318,22 @@ Chacun sera découpé en tâches de la même forme (test, échec, code, succès,
   - deux commandes simultanées sur le dernier article en stock → une seule passe.
 - **Pages :** `commande.php` (étapes Panier › Livraison › Paiement › Confirmation) et `confirmation.php`.
 
+#### Découpage (22/12/2026)
+
+**Tâche 4.1 : migration 007, `includes/commande.php`**
+- Zones de démonstration : Douala (Bonamoussadi, Akwa, Bonapriso, Deïdo, Kotto, Makepe à 1 000 FCFA, 1 jour ; Bonabéri, Logbessou à 1 500 FCFA) et Yaoundé (Bastos, Biyem-Assi, Essos, Mvan, Omnisport à 1 500 FCFA, 2 jours). Points relais : Volta Akwa (Douala), Volta Bastos (Yaoundé).
+- `commande_calculer($conn, $uid, array $choix)` : `$choix` = mode_livraison, zone_id, relais_id, mode_paiement, code. Renvoie les montants + `erreurs[]`. Prépaiement seulement pour le paiement à la livraison. Carte refusée (« pas encore disponible »).
+- `commande_passer($conn, $uid, array $choix)` : valide nom (2 à 80 caractères) et téléphone camerounais (9 chiffres commençant par 6, préfixe +237 accepté), puis transaction : commande, lignes, stock baissé par `UPDATE … WHERE product_stock >= ?` (deux commandes sur le dernier article : une seule passe), panier vidé. Renvoie `{ok, reference, total, prepaiement}` ou `{ok:false, erreurs}`.
+- `commandes_du_client` et les meilleures ventes lisent désormais `commandes`/`commande_lignes` (commandes annulées exclues) ; `panier_commander` et l'action `commander` disparaissent.
+- Tests `tests/commande_test.php` (ajouté à `tests/tout.sh`).
+- Commit « Commande : zones de livraison, calcul et passage de commande (migration 007) ».
+
+**Tâche 4.2 : pages `commande.php`, `confirmation.php`, `commandes.php`**
+- API `api/commande.php` : `GET ?action=calculer&…` (récapitulatif), `POST ?action=passer`.
+- Étapes à la maquette : adresse (nom, téléphone, ville, quartier, repère), mode de livraison, paiement, récapitulatif recalculé à chaque choix.
+- Tests HTTP `tests/parcours_commande.sh`.
+- Commit « Commande : pages de commande et de confirmation (écran 7) ».
+
 ### Lot 5 : suivi
 - **Migration 008 :** `commande_etapes(commande_id, statut, note VARCHAR(160), cree_le)`.
 - **Statuts :** `confirmee` → `preparee` → `en_livraison` → `livree`, plus `annulee`.

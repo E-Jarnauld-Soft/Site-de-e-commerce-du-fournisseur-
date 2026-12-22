@@ -8,6 +8,7 @@
 require_once __DIR__ . '/../dbconnect.php';
 require_once __DIR__ . '/session.php';
 require_once __DIR__ . '/panier.php';
+require_once __DIR__ . '/commande.php';
 
 function e($texte) {
     return htmlspecialchars((string) $texte, ENT_QUOTES, 'UTF-8');

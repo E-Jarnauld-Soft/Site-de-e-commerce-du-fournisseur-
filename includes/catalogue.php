@@ -207,7 +207,7 @@ function catalogue_filtrer($conn, array $filtres) {
             FROM products p
             LEFT JOIN categories c ON c.cat_id = p.product_cat
             LEFT JOIN brands b ON b.brand_id = p.product_brand
-            LEFT JOIN (SELECT pid, SUM(p_qty) AS vendus FROM customer_order GROUP BY pid) v ON v.pid = p.product_id
+            LEFT JOIN (SELECT l.product_id AS pid, SUM(l.quantite) AS vendus FROM commande_lignes l JOIN commandes cv ON cv.id = l.commande_id WHERE cv.statut <> 'annulee' GROUP BY l.product_id) v ON v.pid = p.product_id
             $w ORDER BY $ordre LIMIT ?, ?", $t . 'ii', array_merge($p, [($page - 1) * $f['par_page'], $f['par_page']]));
 
     [$w, $t, $p] = catalogue_where($f, 'marques');
@@ -402,7 +402,7 @@ function catalogue_meilleures_ventes($conn, $nombre = 4) {
             FROM products p
             LEFT JOIN categories c ON c.cat_id = p.product_cat
             LEFT JOIN brands b ON b.brand_id = p.product_brand
-            LEFT JOIN (SELECT pid, SUM(p_qty) AS vendus FROM customer_order GROUP BY pid) v ON v.pid = p.product_id
+            LEFT JOIN (SELECT l.product_id AS pid, SUM(l.quantite) AS vendus FROM commande_lignes l JOIN commandes cv ON cv.id = l.commande_id WHERE cv.statut <> 'annulee' GROUP BY l.product_id) v ON v.pid = p.product_id
             ORDER BY vendus DESC, p.product_id DESC
             LIMIT ?");
     mysqli_stmt_bind_param($stmt, 'i', $nombre);

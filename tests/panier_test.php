@@ -44,16 +44,6 @@ panier_ajouter($conn, $uid, 28);
 verifier(panier_retirer($conn, $uid, 28) === true, "on retire le chargeur");
 verifier(count(panier_contenu($conn, $uid)['lignes']) === 1, "il reste une ligne");
 
-echo "Commande" . PHP_EOL;
-panier_modifier($conn, $uid, 16, 2);
-$commande = panier_commander($conn, $uid);
-verifier($commande !== null && $commande['total'] === 150000, "la commande reprend le total de 150 000");
-verifier(panier_nombre($conn, $uid) === 0, "le panier est vidé après la commande");
-$hist = commandes_du_client($conn, $uid);
-verifier(count($hist) === 1 && $hist[0]['reference'] === $commande['reference'], "la commande apparaît dans l'historique");
-verifier($hist[0]['lignes'][0]['quantite'] === 2, "avec la bonne quantité");
-verifier(panier_commander($conn, $uid) === null, "un panier vide ne crée pas de commande");
-
 echo "Isolation entre clients" . PHP_EOL;
 panier_ajouter($conn, $uid, 16);
 verifier(panier_nombre($conn, $uid + 100000) === 0, "un autre client ne voit pas ce panier");

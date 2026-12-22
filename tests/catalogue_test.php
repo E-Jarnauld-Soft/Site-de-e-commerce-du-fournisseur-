@@ -58,9 +58,16 @@ verifier(catalogue_produit($conn, 999) === null, "un produit inexistant renvoie 
 
 echo PHP_EOL . "Meilleures ventes" . PHP_EOL;
 // Une commande fictive : 50 Flip 6 (produit 16) doit le placer en tête.
-mysqli_query($conn, "INSERT INTO customer_order (uid, pid, p_name, p_price, p_qty, p_status, tr_id) VALUES (0, 16, 'Flip 6', 75000, 50, 'CONFIRMEE', 'TEST-VENTES')");
+$ventes_avant = array_column(catalogue_meilleures_ventes($conn, 4), 'id');
+mysqli_query($conn, "INSERT INTO commandes (reference, uid, nom, telephone, mode_livraison, mode_paiement, sous_total, total) VALUES ('TEST-VENTES', 0, 'Test', '', 'domicile', 'livraison', 0, 0)");
+$id_test = mysqli_insert_id($conn);
+mysqli_query($conn, "INSERT INTO commande_lignes (commande_id, product_id, titre, prix_unitaire, quantite) VALUES ($id_test, 16, 'Flip 6', 75000, 50)");
 $ventes = catalogue_meilleures_ventes($conn, 4);
-mysqli_query($conn, "DELETE FROM customer_order WHERE tr_id = 'TEST-VENTES'");
+mysqli_query($conn, "UPDATE commandes SET statut = 'annulee' WHERE id = $id_test");
+$ventes_annulee = array_column(catalogue_meilleures_ventes($conn, 4), 'id');
+mysqli_query($conn, "DELETE FROM commande_lignes WHERE commande_id = $id_test");
+mysqli_query($conn, "DELETE FROM commandes WHERE id = $id_test");
+verifier($ventes_annulee === $ventes_avant, "une commande annulée ne compte plus dans les ventes");
 verifier(count($ventes) === 4, "4 meilleures ventes");
 verifier($ventes[0]['id'] === 16, "le produit le plus commandé arrive en tête");
 verifier(count(array_unique(array_column($ventes, 'id'))) === 4, "aucun produit en double");

@@ -27,6 +27,11 @@ function nettoyer_client_test($conn, $email) {
         $uid = (int) $ligne['user_id'];
         $conn->query("DELETE FROM cart WHERE user_id = $uid");
         $conn->query("DELETE FROM customer_order WHERE uid = $uid");
+        $conn->query("DELETE l FROM commande_lignes l JOIN commandes c ON c.id = l.commande_id WHERE c.uid = $uid");
+        if ($conn->query("SHOW TABLES LIKE 'commande_etapes'")->num_rows) {
+            $conn->query("DELETE e FROM commande_etapes e JOIN commandes c ON c.id = e.commande_id WHERE c.uid = $uid");
+        }
+        $conn->query("DELETE FROM commandes WHERE uid = $uid");
         $conn->query("DELETE FROM user_info WHERE user_id = $uid");
     }
 }
