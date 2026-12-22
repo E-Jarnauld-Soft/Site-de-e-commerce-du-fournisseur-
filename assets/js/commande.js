@@ -56,7 +56,7 @@
 		$('#titre-domicile').textContent = z ? `Livraison à domicile – ${z.quartier}` : 'Livraison à domicile';
 		$('#detail-domicile').textContent = z ? `${delai(Number(z.delai_jours))} entre 9 h et 18 h · le livreur vous appelle avant de passer` : 'Choisissez votre quartier ci-dessus';
 		const fraisZone = z ? Number(z.frais) : 0;
-		$('#prix-domicile').innerHTML = !z ? '' : r.panier_offert || (c.mode_livraison === 'domicile' && r.frais_livraison === 0)
+		$('#prix-domicile').innerHTML = !z ? '' : r.livraison_offerte
 			? `<span class="option__prix--vert">Offerte</span> <s>${echapper(fraisZone.toLocaleString('fr-FR').replace(/[\u202f\u00a0]/g, ' '))} FCFA</s>`
 			: `${echapper(fraisZone.toLocaleString('fr-FR').replace(/[\u202f\u00a0]/g, ' '))} FCFA`;
 		$('#note-prepaiement').textContent = r.mode_paiement === 'livraison' && r.prepaiement

@@ -27,6 +27,8 @@ sql "\$conn->query('DELETE FROM products WHERE product_id IN (9701, 9702)'); \$c
 curl -s -o "$SORTIE" "$BASE/index.php"
 [ "$(grep -o 'class="carrousel__diapo' "$SORTIE" | wc -l)" -eq 3 ]; verifier $? "carrousel de 3 bannières"
 a 'data-carrousel-precedent' && a 'data-carrousel-point'; verifier $? "avec flèches et points"
+a 'data-carrousel-pause' && a 'aria-label="Mettre en pause le défilement"' && a 'role="region" aria-roledescription="carrousel"'; verifier $? "avec un bouton pause (WCAG 2.2.2) et un rôle de région"
+grep -q '<h1 class="visuellement-cache"' "$SORTIE" && ! grep -q '<h1 class="carrousel__titre"' "$SORTIE"; verifier $? "le titre principal de la page reste hors du carrousel"
 [ "$(grep -o 'class="rond"' "$SORTIE" | wc -l)" -eq 12 ]; verifier $? "12 ronds de catégories"
 a 'id="deals"' && a 'id="compte-a-rebours"'; verifier $? "section Super deals avec compte à rebours"
 deals() { "$PHP" -r "preg_match('#<script type=\"application/json\" id=\"donnees-accueil\">(.*?)</script>#s', file_get_contents('$SORTIE'), \$m); echo implode(',', array_column(json_decode(\$m[1] ?? '{}', true)['deals'] ?? [], 'id'));"; }

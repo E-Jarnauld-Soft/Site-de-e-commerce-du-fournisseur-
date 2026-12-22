@@ -892,15 +892,15 @@ details[open] > .menu-volet__lien svg { transform: none; }
 	.bandeau__large, .bandeau__liens { display: none; }
 	.bandeau__court { display: inline; text-align: center; }
 	.entete__ligne { flex-wrap: wrap; gap: 6px 4px; min-height: 0; padding-top: 12px; padding-bottom: 12px; padding-left: 12px; padding-right: 12px; }
-	.entete__menu { display: inline-flex; width: 40px; height: 40px; }
+	.entete__menu { display: inline-flex; width: 44px; height: 44px; }
 	.logo { font-size: 23px; margin-right: auto; }
 	.logo__marque { width: 32px; height: 32px; font-size: 17px; }
 	.recherche { order: 3; flex-basis: 100%; height: 44px; }
 	.recherche input { font-size: 13.5px; }
 	.recherche__bouton { padding: 0 14px; }
 	.entete__favoris { display: none; }
-	.compte__bouton { padding: 0; width: 42px; height: 42px; justify-content: center; }
-	.panier-entete { width: 42px; height: 42px; }
+	.compte__bouton { padding: 0; width: 44px; height: 44px; justify-content: center; }
+	.panier-entete { width: 44px; height: 44px; }
 	.panneau-compte { position: fixed; left: 12px; right: 12px; top: auto; bottom: 78px; width: auto; max-height: calc(100vh - 100px); overflow-y: auto; }
 	.barre-rayons__tout { display: none; }
 	.barre-rayons__ligne { min-height: 0; padding: 8px 12px; gap: 4px; }
@@ -948,18 +948,22 @@ details[open] > .menu-volet__lien svg { transform: none; }
 .carrousel__diapo--orange .carrousel__intro { color: #FFF7ED; }
 .bouton-orange { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; height: 46px; padding: 0 22px; border-radius: 12px; background: var(--cta); color: var(--nuit); font-weight: 800; text-decoration: none; }
 .carrousel__diapo--orange .bouton-orange { background: var(--nuit); color: #fff; }
-.carrousel__image { position: absolute; object-fit: contain; animation: flotter 6s ease-in-out infinite; }
+.carrousel__image { position: absolute; object-fit: contain; animation: flotter-doux 6s ease-in-out infinite; }
 .carrousel__image--1 { right: 250px; bottom: 10px; width: 210px; }
 .carrousel__image--2 { right: 70px; bottom: 24px; width: 180px; animation-duration: 5s; animation-delay: 1s; }
 .carrousel__image--3 { right: 150px; top: 6px; width: 130px; animation-duration: 7s; animation-delay: .5s; }
-.carrousel__fleche { position: absolute; top: 50%; z-index: 2; transform: translateY(-50%); display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--filet); background: #fff; color: var(--nuit); cursor: pointer; box-shadow: 0 6px 16px -8px rgba(15, 23, 42, .4); }
+.carrousel__fleche { position: absolute; top: 50%; z-index: 2; transform: translateY(-50%); display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--filet); background: #fff; color: var(--nuit); cursor: pointer; box-shadow: 0 6px 16px -8px rgba(15, 23, 42, .4); }
 .carrousel__fleche--g { left: 14px; }
 .carrousel__fleche--d { right: 14px; }
-.carrousel__points { position: absolute; bottom: 12px; left: 50%; z-index: 2; transform: translateX(-50%); display: flex; gap: 2px; }
-.carrousel__points button { width: 24px; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.carrousel__points { position: absolute; bottom: 2px; left: 50%; z-index: 2; transform: translateX(-50%); display: flex; gap: 0; }
+.carrousel__points button { width: 44px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; display: flex; align-items: center; justify-content: center; }
 .carrousel__points button::before { content: ''; width: 7px; height: 7px; border-radius: 9px; background: rgba(255, 255, 255, .55); transition: width .3s; }
 .carrousel__points button[aria-current]::before { width: 26px; background: var(--cta); }
-@keyframes flotter { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+.carrousel__pause { position: absolute; right: 8px; bottom: 2px; z-index: 2; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
+.carrousel__pause-barres { width: 10px; height: 12px; border-left: 3px solid #fff; border-right: 3px solid #fff; opacity: .85; }
+.carrousel__pause[aria-pressed="true"] .carrousel__pause-barres { width: 0; height: 0; border-style: solid; border-width: 7px 0 7px 12px; border-color: transparent transparent transparent #fff; }
+.carrousel__pause:focus-visible { outline-color: #fff; }
+@keyframes flotter-doux { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
 
 .tuiles { display: grid; grid-template-rows: 1fr 1fr; gap: 16px; }
 .tuile { position: relative; display: flex; flex-direction: column; justify-content: space-between; padding: 20px; border-radius: 18px; overflow: hidden; color: var(--nuit); text-decoration: none; }
@@ -1032,7 +1036,8 @@ details[open] > .menu-volet__lien svg { transform: none; }
 	.carrousel__intro, .carrousel__image--2, .carrousel__image--3, .carrousel__fleche { display: none; }
 	.carrousel__image--1 { right: -6px; bottom: -4px; width: 140px; }
 	.bouton-orange { height: 38px; padding: 0 14px; font-size: 13px; }
-	.carrousel__points { left: auto; right: 12px; transform: none; bottom: 4px; }
+	.carrousel__points { left: auto; right: 44px; transform: none; bottom: 0; }
+	.carrousel__pause { right: 0; bottom: 0; }
 	.tuiles { gap: 10px; }
 	.tuile { min-height: 96px; padding: 14px; border-radius: 14px; }
 	.tuile b { font-size: 15px; }

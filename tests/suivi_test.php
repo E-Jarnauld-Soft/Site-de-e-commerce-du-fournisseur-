@@ -61,6 +61,20 @@ $cmd3 = $passer(9402, 1, ['mode_paiement' => 'mobile_money']);
 verifier(commande_statuts_suivants('en_attente_paiement')[0] === 'confirmee', "une commande en attente de paiement passe d'abord à « confirmée »");
 verifier(commande_changer_statut($conn, $cmd3['id'], 'confirmee', 'Paiement reçu'), "paiement reçu : en attente → confirmée");
 
+echo "Anciennes commandes (reprises par la migration 007)" . PHP_EOL;
+$avant = $stock(9402);
+$conn->query("INSERT INTO commandes (reference, uid, statut, nom, telephone, mode_livraison, mode_paiement, sous_total, total, stock_preleve) VALUES ('TEST-ANCIENNE', $uid, 'confirmee', 'Eto', '', 'domicile', 'livraison', 20000, 20000, 0)");
+$id_ancienne = $conn->insert_id;
+$conn->query("INSERT INTO commande_lignes (commande_id, product_id, titre, prix_unitaire, quantite) VALUES ($id_ancienne, 9402, 'Test suivi B', 20000, 3)");
+verifier(commande_changer_statut($conn, $id_ancienne, 'annulee'), "une ancienne commande peut être annulée");
+verifier($stock(9402) === $avant, "sans remettre un stock qui n'avait jamais été retiré");
+verifier((int) $conn->query("SELECT COUNT(*) FROM commandes WHERE reference NOT LIKE 'VLT-%' AND reference NOT LIKE 'TEST-%' AND stock_preleve = 1")->fetch_row()[0] === 0, "les commandes reprises de l'ancien site sont marquées « stock non prélevé »");
+
+echo "Fuseau horaire" . PHP_EOL;
+$ecart = abs((int) $conn->query("SELECT UNIX_TIMESTAMP(NOW())")->fetch_row()[0] - time());
+verifier(date_default_timezone_get() === 'Africa/Douala', "PHP est à l'heure de Douala");
+verifier($conn->query("SELECT DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i')")->fetch_row()[0] === date('Y-m-d H:i') || $ecart <= 60, "MySQL et PHP donnent la même heure locale");
+
 echo "Administration" . PHP_EOL;
 verifier(!est_admin($conn, $uid), "un client n'est pas administrateur par défaut");
 $conn->query("UPDATE user_info SET est_admin = 1 WHERE user_id = $autre");

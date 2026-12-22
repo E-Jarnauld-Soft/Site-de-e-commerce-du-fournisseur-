@@ -13,14 +13,15 @@
 	$img = fn($chemin) => 'assets/prod_images/' . $chemin;
 	page_debut(['classe' => 'page-accueil']);
 ?>
+		<h1 class="visuellement-cache">Volta, votre boutique en ligne au Cameroun</h1>
 		<section class="accueil-haut" aria-label="À la une">
-			<div class="carrousel" aria-roledescription="carrousel" aria-label="Offres du moment" data-carrousel>
+			<div class="carrousel" role="region" aria-roledescription="carrousel" aria-label="Offres du moment" data-carrousel>
 				<?php foreach (VOLTA_BANNIERES as $i => $b): ?>
 				<div class="carrousel__diapo carrousel__diapo--<?= e($b['fond']) ?><?= $i === 0 ? ' est-active' : '' ?>" role="group" aria-roledescription="diapositive" aria-label="<?= $i + 1 ?> sur <?= count(VOLTA_BANNIERES) ?>"<?= $i ? ' aria-hidden="true" inert' : '' ?>>
 					<span class="carrousel__rond" aria-hidden="true"></span>
 					<div class="carrousel__texte">
 						<span class="etiquette-promo"><?= e($b['tag']) ?></span>
-						<?php if ($i === 0): ?><h1 class="carrousel__titre"><?= e($b['titre']) ?></h1><?php else: ?><p class="carrousel__titre"><?= e($b['titre']) ?></p><?php endif; ?>
+						<p class="carrousel__titre"><?= e($b['titre']) ?></p>
 						<p class="carrousel__intro"><?= e($b['texte']) ?></p>
 						<a href="<?= e($b['lien']) ?>" class="bouton-orange"><?= e($b['bouton']) ?> <?= icone('fleche', 17) ?></a>
 					</div>
@@ -31,6 +32,7 @@
 				<?php endforeach; ?>
 				<button type="button" class="carrousel__fleche carrousel__fleche--g" data-carrousel-precedent aria-label="Bannière précédente"><?= icone('chevron-g', 20) ?></button>
 				<button type="button" class="carrousel__fleche carrousel__fleche--d" data-carrousel-suivant aria-label="Bannière suivante"><?= icone('chevron-d', 20) ?></button>
+				<button type="button" class="carrousel__pause" data-carrousel-pause aria-pressed="false" aria-label="Mettre en pause le défilement"><span class="carrousel__pause-barres" aria-hidden="true"></span></button>
 				<div class="carrousel__points">
 					<?php foreach (VOLTA_BANNIERES as $i => $b): ?>
 					<button type="button" data-carrousel-point="<?= $i ?>" aria-label="Bannière <?= $i + 1 ?>"<?= $i === 0 ? ' aria-current="true"' : '' ?>></button>

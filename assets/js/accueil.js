@@ -15,7 +15,10 @@
 		const points = $$('[data-carrousel-point]', carrousel);
 		let actuelle = 0;
 		let minuterie = null;
-		function montrer(n) {
+		let enPause = false;                       // pause demandée (bouton, ou toucher l'écran)
+		const boutonPause = $('[data-carrousel-pause]', carrousel);
+		function montrer(n, garderFocus = false) {
+			const focusDedans = garderFocus && diapos[actuelle].contains(document.activeElement);
 			actuelle = (n + diapos.length) % diapos.length;
 			diapos.forEach((d, i) => {
 				const active = i === actuelle;
@@ -24,20 +27,32 @@
 				if (active) d.removeAttribute('aria-hidden'); else d.setAttribute('aria-hidden', 'true');
 			});
 			points.forEach((p, i) => { if (i === actuelle) p.setAttribute('aria-current', 'true'); else p.removeAttribute('aria-current'); });
+			// La diapo quittée devient inerte : on garde le focus dans le carrousel.
+			if (focusDedans) diapos[actuelle].querySelector('a').focus();
+		}
+		function pause(oui) {
+			enPause = oui;
+			boutonPause.setAttribute('aria-pressed', String(oui));
+			boutonPause.setAttribute('aria-label', oui ? 'Reprendre le défilement' : 'Mettre en pause le défilement');
+			if (oui) arreter(); else demarrer();
 		}
 		// Défilement automatique : jamais si l'utilisateur préfère moins de mouvement, en pause au survol et au focus.
 		const demarrer = () => {
 			arreter();
-			if (!mouvementReduit.matches && !document.hidden) minuterie = setInterval(() => montrer(actuelle + 1), 6000);
+			if (!enPause && !mouvementReduit.matches && !document.hidden) minuterie = setInterval(() => montrer(actuelle + 1), 6000);
 		};
 		const arreter = () => { clearInterval(minuterie); minuterie = null; };
 		$('[data-carrousel-precedent]', carrousel).addEventListener('click', () => { montrer(actuelle - 1); demarrer(); });
 		$('[data-carrousel-suivant]', carrousel).addEventListener('click', () => { montrer(actuelle + 1); demarrer(); });
 		points.forEach((p) => p.addEventListener('click', () => { montrer(Number(p.dataset.carrouselPoint)); demarrer(); }));
 		carrousel.addEventListener('keydown', (e) => {
-			if (e.key === 'ArrowLeft') { montrer(actuelle - 1); demarrer(); }
-			if (e.key === 'ArrowRight') { montrer(actuelle + 1); demarrer(); }
+			if (e.key === 'ArrowLeft') { montrer(actuelle - 1, true); demarrer(); }
+			if (e.key === 'ArrowRight') { montrer(actuelle + 1, true); demarrer(); }
 		});
+		boutonPause.addEventListener('click', () => pause(!enPause));
+		// Sur téléphone (pas de survol) : toucher le carrousel arrête le défilement.
+		carrousel.addEventListener('touchstart', () => { if (!enPause) pause(true); }, { passive: true });
+		if (mouvementReduit.matches) boutonPause.hidden = true;
 		carrousel.addEventListener('mouseenter', arreter);
 		carrousel.addEventListener('mouseleave', demarrer);
 		carrousel.addEventListener('focusin', arreter);

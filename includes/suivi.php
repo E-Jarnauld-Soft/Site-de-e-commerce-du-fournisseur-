@@ -37,10 +37,10 @@ function commande_changer_statut($conn, int $commande_id, string $statut, string
     mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
     $conn->begin_transaction();
     try {
-        $stmt = $conn->prepare('SELECT statut FROM commandes WHERE id = ? FOR UPDATE');
+        $stmt = $conn->prepare('SELECT statut, stock_preleve FROM commandes WHERE id = ? FOR UPDATE');
         $stmt->bind_param('i', $commande_id);
         $stmt->execute();
-        $actuel = $stmt->get_result()->fetch_row()[0] ?? null;
+        [$actuel, $stock_preleve] = $stmt->get_result()->fetch_row() ?? [null, 0];
         if ($actuel === null || !in_array($statut, commande_statuts_suivants($actuel), true)) {
             $conn->rollback();
             return false;
@@ -48,7 +48,8 @@ function commande_changer_statut($conn, int $commande_id, string $statut, string
         $maj = $conn->prepare('UPDATE commandes SET statut = ? WHERE id = ?');
         $maj->bind_param('si', $statut, $commande_id);
         $maj->execute();
-        if ($statut === 'annulee') {
+        // Les commandes reprises de l'ancien site (stock_preleve = 0) n'avaient rien retiré du stock.
+        if ($statut === 'annulee' && (int) $stock_preleve === 1) {
             $remettre = $conn->prepare('UPDATE products p JOIN commande_lignes l ON l.product_id = p.product_id
                     SET p.product_stock = p.product_stock + l.quantite WHERE l.commande_id = ?');
             $remettre->bind_param('i', $commande_id);

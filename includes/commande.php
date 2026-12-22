@@ -63,11 +63,12 @@ function commande_calculer($conn, $uid, array $choix) {
     $zone = $relais = null;
     $mode_livraison = ($choix['mode_livraison'] ?? '') === 'relais' ? 'relais' : 'domicile';
 
+    // La zone sert aussi à afficher le prix de la livraison à domicile quand le point relais est choisi.
+    $zone = commande_zone($conn, $choix['zone_id'] ?? 0);
     if ($mode_livraison === 'relais') {
         $relais = commande_point_relais($conn, $choix['relais_id'] ?? 0);
         if (!$relais) $erreurs['livraison'] = 'Choisissez un point relais.';
     } else {
-        $zone = commande_zone($conn, $choix['zone_id'] ?? 0);
         if (!$zone && (int) ($choix['zone_id'] ?? 0) === 0) $erreurs['livraison'] = 'Choisissez votre quartier, ou un point relais.';
         elseif (!$zone) $erreurs['livraison'] = 'Nous ne livrons pas encore ce quartier. Choisissez un quartier de la liste ou un point relais.';
         elseif (!$panier['livraison_offerte']) $frais = (int) $zone['frais'];
@@ -94,6 +95,7 @@ function commande_calculer($conn, $uid, array $choix) {
         'remise'          => $panier['remise_code'],
         'code'            => $panier['code'],
         'frais_livraison' => $frais,
+        'livraison_offerte' => $panier['livraison_offerte'],
         'total'           => $total,
         'prepaiement'     => $prepaiement,
         'echeance_3x'     => catalogue_echeance_3x($total),
@@ -137,7 +139,7 @@ function commande_passer($conn, $uid, array $choix) {
     if ($erreurs) return ['ok' => false, 'erreurs' => $erreurs];
 
     $reference = 'VLT-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(3)));
-    $zone_id = $c['zone']['id'] ?? null;
+    $zone_id = $c['mode_livraison'] === 'domicile' ? ($c['zone']['id'] ?? null) : null;
     $relais_id = $c['relais']['id'] ?? null;
     // Commande à payer d'avance (Mobile Money, 3 fois, acompte) : elle attend le paiement,
     // vérifié par la boutique, avant d'être confirmée et préparée.

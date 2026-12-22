@@ -32,6 +32,9 @@ grep -q "Bonamoussadi" "$SORTIE"; verifier $? "elle propose les quartiers de liv
 
 lire "api/commande.php?action=calculer&mode_livraison=domicile&zone_id=$ZONE&mode_paiement=livraison&frais_livraison=5&total=1" "$SORTIE" > /dev/null
 json "$SORTIE" '$d["frais_livraison"] === 0 && $d["total"] === 58000 && $d["erreurs"] === []'; verifier $? "calcul : 58 000 à Bonamoussadi, livraison offerte, montants du navigateur ignorés"
+RELAIS="$(sql "echo \$conn->query(\"SELECT id FROM points_relais WHERE nom = 'Volta Akwa'\")->fetch_row()[0];")"
+lire "api/commande.php?action=calculer&mode_livraison=relais&relais_id=$RELAIS&zone_id=$ZONE&mode_paiement=livraison" "$SORTIE" > /dev/null
+json "$SORTIE" '$d["livraison_offerte"] === true && (int) $d["zone"]["frais"] === 1000'; verifier $? "calcul en point relais : l'API dit que la livraison à domicile serait offerte"
 lire "api/commande.php?action=calculer&mode_livraison=domicile&zone_id=999999&mode_paiement=livraison" "$SORTIE" > /dev/null
 json "$SORTIE" 'isset($d["erreurs"]["livraison"])'; verifier $? "calcul : un quartier inconnu est signalé"
 
