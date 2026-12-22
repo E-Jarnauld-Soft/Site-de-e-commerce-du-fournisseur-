@@ -99,6 +99,19 @@ verifier(commande_par_reference($conn, $uids[1], $r['reference']) === null, "un 
 $hist = commandes_du_client($conn, $uid);
 verifier(count($hist) === 1 && $hist[0]['reference'] === $r['reference'] && $hist[0]['total'] === 60000, "elle apparaît dans l'historique du client");
 
+echo "Paiement à recevoir" . PHP_EOL;
+panier_ajouter($conn, $uid, 9201);
+$r = commande_passer($conn, $uid, ['mode_paiement' => 'mobile_money'] + $domicile + $contact);
+verifier($r['ok'] && commande_par_reference($conn, $uid, $r['reference'])['statut'] === 'en_attente_paiement', "Mobile Money : la commande attend le paiement avant d'être confirmée");
+panier_ajouter($conn, $uid, 9203);
+$r = commande_passer($conn, $uid, $domicile + $contact);
+$cmd = commande_par_reference($conn, $uid, $r['reference']);
+verifier($r['ok'] && $cmd['statut'] === 'en_attente_paiement' && $cmd['prepaiement'] === 40000, "acompte de 40 000 à recevoir : en attente de paiement");
+verifier($cmd['statut_texte'] === 'En attente de paiement', "le statut se lit en clair");
+panier_ajouter($conn, $uid, 9201);
+$r = commande_passer($conn, $uid, $domicile + $contact);
+verifier(commande_par_reference($conn, $uid, $r['reference'])['statut'] === 'confirmee', "paiement à la livraison sans acompte : confirmée tout de suite");
+
 echo "Stock" . PHP_EOL;
 panier_ajouter($conn, $uid, 9204);
 panier_ajouter($conn, $uids[1], 9204);

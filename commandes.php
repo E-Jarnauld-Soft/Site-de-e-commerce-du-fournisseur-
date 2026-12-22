@@ -8,7 +8,6 @@ if (!$client) {
     exit;
 }
 $commandes = commandes_du_client($conn, $client['id']);
-$statuts = ['CONFIRMEE' => 'Confirmée', 'CONFIRMED' => 'Confirmée'];
 
 page_debut(['titre' => 'Mes commandes', 'classe' => 'page-interieure']);
 ?>
@@ -21,7 +20,7 @@ page_debut(['titre' => 'Mes commandes', 'classe' => 'page-interieure']);
 			<?php if (!$commandes): ?>
 				<div class="vide">
 					<p class="vide__texte">Vous n'avez pas encore passé de commande.</p>
-					<div class="vide__actions"><a href="index.php#catalogue" class="bouton">Voir les appareils</a></div>
+					<div class="vide__actions"><a href="index.php" class="bouton">Découvrir la boutique</a></div>
 				</div>
 			<?php else: ?>
 				<ol class="commandes">
@@ -30,7 +29,8 @@ page_debut(['titre' => 'Mes commandes', 'classe' => 'page-interieure']);
 						<header class="commande__tete">
 							<div>
 								<p class="commande__ref">Commande <?= e($c['reference']) ?></p>
-								<p class="commande__statut"><?= e($statuts[$c['statut']] ?? $c['statut']) ?></p>
+								<p class="commande__date">Passée le <?= e(date('d/m/Y', strtotime($c['cree_le']))) ?> · <?= e($c['paiement_texte']) ?></p>
+								<p class="commande__statut statut--<?= e($c['statut']) ?>"><?= e($c['statut_texte']) ?></p>
 							</div>
 							<p class="commande__total"><?= e($c['total_texte']) ?></p>
 						</header>

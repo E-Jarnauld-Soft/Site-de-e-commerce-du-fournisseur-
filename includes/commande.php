@@ -11,6 +11,7 @@ const COMMANDE_MODES_PAIEMENT = [
     'trois_fois'   => 'Paiement en 3 fois',
 ];
 const COMMANDE_STATUTS = [
+    'en_attente_paiement' => 'En attente de paiement',
     'confirmee'    => 'Commande confirmée',
     'preparee'     => 'Préparée en entrepôt',
     'en_livraison' => 'En cours de livraison',
@@ -66,7 +67,8 @@ function commande_calculer($conn, $uid, array $choix) {
         if (!$relais) $erreurs['livraison'] = 'Choisissez un point relais.';
     } else {
         $zone = commande_zone($conn, $choix['zone_id'] ?? 0);
-        if (!$zone) $erreurs['livraison'] = 'Nous ne livrons pas encore ce quartier. Choisissez un quartier de la liste ou un point relais.';
+        if (!$zone && (int) ($choix['zone_id'] ?? 0) === 0) $erreurs['livraison'] = 'Choisissez votre quartier, ou un point relais.';
+        elseif (!$zone) $erreurs['livraison'] = 'Nous ne livrons pas encore ce quartier. Choisissez un quartier de la liste ou un point relais.';
         elseif (!$panier['livraison_offerte']) $frais = (int) $zone['frais'];
     }
 
@@ -136,6 +138,11 @@ function commande_passer($conn, $uid, array $choix) {
     $reference = 'VLT-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(3)));
     $zone_id = $c['zone']['id'] ?? null;
     $relais_id = $c['relais']['id'] ?? null;
+    // Commande à payer d'avance (Mobile Money, 3 fois, acompte) : elle attend le paiement,
+    // vérifié par la boutique, avant d'être confirmée et préparée.
+    $statut = ($c['mode_paiement'] !== 'livraison' || $c['prepaiement'] > 0) ? 'en_attente_paiement' : 'confirmee';
+    // Toute erreur SQL lève une exception, donc annule la transaction (jamais de commande à moitié écrite).
+    mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
     $conn->begin_transaction();
     try {
         $stock = $conn->prepare('UPDATE products SET product_stock = product_stock - ? WHERE product_id = ? AND product_stock >= ?');
@@ -144,12 +151,13 @@ function commande_passer($conn, $uid, array $choix) {
             $stock->execute();
             if ($stock->affected_rows !== 1) {
                 $conn->rollback();
+                mysqli_report(MYSQLI_REPORT_OFF);
                 return ['ok' => false, 'erreurs' => ['stock' => "Stock insuffisant pour « {$l['titre']} ». Modifiez la quantité ou retirez-le du panier."]];
             }
         }
         $stmt = $conn->prepare('INSERT INTO commandes (reference, uid, statut, nom, telephone, zone_id, relais_id, repere, mode_livraison, mode_paiement,
-                sous_total, remise, code_promo, frais_livraison, total, prepaiement) VALUES (?, ?, \'confirmee\', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
-        $stmt->bind_param('sissiisssiisiii', $reference, $uid, $nom, $telephone, $zone_id, $relais_id, $repere, $c['mode_livraison'], $c['mode_paiement'],
+                sous_total, remise, code_promo, frais_livraison, total, prepaiement) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+        $stmt->bind_param('sisssiisssiisiii', $reference, $uid, $statut, $nom, $telephone, $zone_id, $relais_id, $repere, $c['mode_livraison'], $c['mode_paiement'],
             $c['sous_total'], $c['remise'], $c['code'], $c['frais_livraison'], $c['total'], $c['prepaiement']);
         $stmt->execute();
         $commande_id = $conn->insert_id;
@@ -158,7 +166,7 @@ function commande_passer($conn, $uid, array $choix) {
             $ligne->bind_param('iisii', $commande_id, $l['id'], $l['titre'], $l['prix'], $l['quantite']);
             $ligne->execute();
         }
-        if (function_exists('commande_ajouter_etape')) commande_ajouter_etape($conn, $commande_id, 'confirmee');
+        if (function_exists('commande_ajouter_etape')) commande_ajouter_etape($conn, $commande_id, $statut);
         $vider = $conn->prepare('DELETE FROM cart WHERE user_id = ?');
         $vider->bind_param('i', $uid);
         $vider->execute();
@@ -166,6 +174,8 @@ function commande_passer($conn, $uid, array $choix) {
     } catch (Throwable $e) {
         $conn->rollback();
         throw $e;
+    } finally {
+        mysqli_report(MYSQLI_REPORT_OFF);
     }
     return ['ok' => true, 'reference' => $reference, 'total' => $c['total'], 'prepaiement' => $c['prepaiement']];
 }
