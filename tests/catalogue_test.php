@@ -174,6 +174,15 @@ verifier($lies[0]['categorie'] === 'Smartphones', "les produits du même sous-ra
 $lies_ipad = array_column(catalogue_lies($conn, 12, 20), 'categorie');
 verifier(in_array('Smartphones', $lies_ipad, true) && $lies_ipad[0] === 'Tablettes', "puis ceux du même rayon (iPad → tablettes, puis téléphones)");
 
+echo PHP_EOL . "WhatsApp" . PHP_EOL;
+require_once __DIR__ . '/../includes/config.php';
+$p_wa = ['titre' => 'Galaxy A15', 'prix_texte' => '105 000 FCFA'];
+$lien = volta_lien_whatsapp($p_wa, 'http://localhost:8000/produit.php?id=4', '+237 699 00 00 00');
+verifier(str_starts_with((string) $lien, 'https://wa.me/237699000000?text='), "le lien wa.me garde seulement les chiffres du numéro");
+$message = rawurldecode(substr((string) $lien, strlen('https://wa.me/237699000000?text=')));
+verifier(str_contains($message, 'Galaxy A15') && str_contains($message, '105 000 FCFA') && str_contains($message, 'produit.php?id=4'), "le message reprend le nom, le prix et l'adresse de la fiche");
+verifier(volta_lien_whatsapp($p_wa, 'x', '') === null, "sans numéro configuré, pas de lien (bouton masqué)");
+
 verifier(prix_fcfa(25000) === '25 000 FCFA', "prix formaté en FCFA");
 verifier(prix_fcfa(700) === '700 FCFA', "petit prix formaté en FCFA");
 

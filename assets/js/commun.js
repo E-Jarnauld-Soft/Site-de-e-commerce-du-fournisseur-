@@ -67,10 +67,10 @@
 			try {
 				await api('api/compte.php?action=connexion', { email: $('#email').value, mot_de_passe: $('#password').value });
 				// On reste sur la page : la recharger affiche le prénom et le vrai panier.
-				const apres = sessionStorage.getItem('volta-apres-connexion');
+				const [apres, qteApres] = String(sessionStorage.getItem('volta-apres-connexion') || '').split(':');
 				sessionStorage.removeItem('volta-apres-connexion');
 				if (apres) {
-					await api('api/panier.php?action=ajouter', { id: Number(apres) }).catch(() => {});
+					await api('api/panier.php?action=ajouter', { id: Number(apres), quantite: Number(qteApres) || 1 }).catch(() => {});
 				}
 				window.location.reload();
 			} catch (err) {
@@ -93,19 +93,19 @@
 		compteur.classList.add('rebond');
 	}
 
-	async function ajouterAuPanier(id, titre) {
+	async function ajouterAuPanier(id, titre, quantite = 1) {
 		if (!connecte) {
-			// On retient le produit : il sera ajouté juste après la connexion.
-			sessionStorage.setItem('volta-apres-connexion', String(id));
+			// On retient le produit et sa quantité : ils seront ajoutés juste après la connexion.
+			sessionStorage.setItem('volta-apres-connexion', `${Number(id)}:${Number(quantite) || 1}`);
 			notifier(`Connectez-vous pour ajouter « ${titre} » à votre panier.`);
 			window.scrollTo({ top: 0, behavior: mouvementReduit.matches ? 'auto' : 'smooth' });
 			setTimeout(() => basculerCompte(true), mouvementReduit.matches ? 0 : 500);
 			return;
 		}
 		try {
-			const panier = await api('api/panier.php?action=ajouter', { id: Number(id) });
+			const panier = await api('api/panier.php?action=ajouter', { id: Number(id), quantite: Number(quantite) || 1 });
 			majCompteur(panier.nombre);
-			notifier(`${titre} ajouté au panier`);
+			notifier(quantite > 1 ? `${quantite} × ${titre} ajoutés au panier` : `${titre} ajouté au panier`);
 		} catch (err) {
 			notifier(err.message);
 		}
@@ -134,12 +134,12 @@
 			<article class="carte${bouton === 'texte' ? ' carte--rayon' : ''}" style="--i: ${Math.min(i, 8)}">
 				<div class="carte__visuel">
 					${p.remise_pct ? `<span class="carte__remise">-${p.remise_pct} %</span>` : ''}
-					<img src="${echapper(p.image)}" alt="${titre}" loading="lazy">
+					<a href="produit.php?id=${p.id}" class="carte__lien-image" tabindex="-1" aria-hidden="true"><img src="${echapper(p.image)}" alt="" loading="lazy"></a>
 					<button type="button" class="carte__favori${fav ? ' est-favori' : ''}" data-favori="${p.id}" data-titre="${titre}" aria-pressed="${fav}" aria-label="Ajouter ${titre} aux favoris">${ICONE_COEUR}</button>
 				</div>
 				<div class="carte__infos">
 					<span class="carte__cat">${echapper(p.categorie)}${p.etat === 'reconditionne' ? ' · Reconditionné' : p.etat === 'occasion' ? ' · Occasion' : ''}</span>
-					<h3 class="carte__titre">${titre}</h3>
+					<h3 class="carte__titre"><a href="produit.php?id=${p.id}">${titre}</a></h3>
 				</div>
 				<div class="carte__bas">
 					<span class="carte__prix">${echapper(p.prix_texte)}${p.ancien_prix_texte ? `<s class="carte__ancien">${echapper(p.ancien_prix_texte)}</s>` : ''}</span>

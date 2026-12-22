@@ -66,6 +66,23 @@ if ($action === 'liste') {
     exit;
 }
 
+// Fiche complète (page produit.php) : photos, caractéristiques, avis, produits liés, lien WhatsApp.
+if ($action === 'fiche') {
+    require_once __DIR__ . '/../includes/config.php';
+    $fiche = is_numeric($_GET['id'] ?? null) ? catalogue_fiche($conn, (int) $_GET['id']) : null;
+    if ($fiche === null) {
+        http_response_code(404);
+        echo json_encode(['erreur' => 'Produit introuvable'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    $adresse = 'http://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . '/produit.php?id=' . $fiche['id'];
+    echo json_encode($fiche + [
+        'lies'     => catalogue_lies($conn, $fiche['id']),
+        'whatsapp' => volta_lien_whatsapp($fiche, $adresse),
+    ], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
 if ($action === 'produit') {
     $produit = catalogue_produit($conn, $_GET['id'] ?? 0);
     if ($produit === null) {

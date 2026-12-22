@@ -87,6 +87,7 @@ function catalogue_formater($row) {
         'prix_texte'  => prix_fcfa($row['product_price']),
         'image'       => 'assets/prod_images/' . $row['product_image'],
         'categorie'   => $row['cat_title'],
+        'categorie_id' => (int) $row['product_cat'],
         'marque'      => $row['brand_title'],
         'description' => $row['product_desc'],
         'etat'        => $row['product_condition'] ?? 'neuf',

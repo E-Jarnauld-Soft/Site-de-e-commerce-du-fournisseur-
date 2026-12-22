@@ -20,5 +20,14 @@ curl -s "$BASE/categorie.php?c=smartphones" | grep -q "Smartphones"; verifier $?
 [ "$(code "$BASE/categorie.php?c=inconnu")" = "404" ]; verifier $? "la page d'une catégorie inconnue répond 404"
 
 echo
+echo "Fiche produit (HTTP)"
+[ "$(code "$BASE/produit.php?id=4")" = "200" ]; verifier $? "la fiche du produit 4 répond 200"
+curl -s "$BASE/produit.php?id=4" | grep -q "Galaxy A15"; verifier $? "la fiche affiche le nom du produit"
+[ "$(code "$BASE/produit.php?id=99999")" = "404" ]; verifier $? "un produit inconnu répond 404"
+[ "$(code "$BASE/produit.php?id=abc")" = "404" ]; verifier $? "un identifiant illisible répond 404"
+json "$BASE/api/catalogue.php?action=fiche&id=4" '$d["titre"] === "Galaxy A15" && count($d["lies"]) >= 1 && !in_array(4, array_column($d["lies"], "id"), true)'; verifier $? "action=fiche renvoie le produit et des produits liés, sans lui-même"
+[ "$(code "$BASE/api/catalogue.php?action=fiche&id=99999")" = "404" ]; verifier $? "action=fiche d'un produit inconnu répond 404"
+
+echo
 [ $echecs -eq 0 ] && echo "Tous les tests passent." || echo "$echecs test(s) en échec."
 exit $echecs

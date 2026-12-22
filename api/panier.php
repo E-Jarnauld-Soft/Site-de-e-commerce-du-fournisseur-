@@ -1,7 +1,7 @@
 <?php
 // API du panier (JSON) — réservée aux clients connectés.
 //   GET  api/panier.php                       → contenu du panier
-//   POST api/panier.php?action=ajouter        {id}
+//   POST api/panier.php?action=ajouter        {id, quantite?}  (1 par défaut)
 //   POST api/panier.php?action=modifier       {id, quantite}
 //   POST api/panier.php?action=retirer        {id}
 //   POST api/panier.php?action=commander      → {reference, total}
@@ -24,7 +24,11 @@ $id = (int) ($d['id'] ?? 0);
 
 switch ($action) {
     case 'ajouter':
-        if (!panier_ajouter($conn, $uid, $id)) repondre(['erreur' => 'Produit introuvable.'], 404);
+        if (!panier_ajouter($conn, $uid, $id, $d['quantite'] ?? 1)) {
+            $produit = catalogue_produit($conn, $id);
+            if ($produit === null) repondre(['erreur' => 'Produit introuvable.'], 404);
+            repondre(['erreur' => 'Ce produit est épuisé pour le moment.'], 409);
+        }
         break;
     case 'modifier':
         panier_modifier($conn, $uid, $id, $d['quantite'] ?? 1);

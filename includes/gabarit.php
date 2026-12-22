@@ -27,6 +27,10 @@ function icone($nom, $taille = 20) {
         'coche'     => '<path d="m5 12 5 5 9-10"/>',
         'coeur'     => '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
         'retour'    => '<path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/>',
+        'etoile'    => '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
+        'bulle'     => '<path d="M4 20l1.3-3.9A8 8 0 1 1 8 19.1z"/><path d="M9 10h.01M12 10h.01M15 10h.01"/>',
+        'moins'     => '<path d="M5 12h14"/>',
+        'plus'      => '<path d="M12 5v14M5 12h14"/>',
     ];
     return '<svg width="' . $taille . '" height="' . $taille . '" viewBox="0 0 24 24" aria-hidden="true">' . $traces[$nom] . '</svg>';
 }
