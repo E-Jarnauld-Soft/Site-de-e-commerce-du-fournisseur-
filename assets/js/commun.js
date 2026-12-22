@@ -1,5 +1,5 @@
 // Volta — code partagé par toutes les pages (chargé avant le script propre à la page).
-// Expose window.Volta : { $, $$, echapper, notifier, api, ajouterAuPanier, majCompteur, mouvementReduit, connecte, favoris, carte }.
+// Expose window.Volta : { $, $$, echapper, notifier, api, ajouterAuPanier, majCompteur, mouvementReduit, connecte, favoris, carte, mettreDeCote, fermerVolet }.
 (function () {
 	'use strict';
 
@@ -105,7 +105,8 @@
 		try {
 			const panier = await api('api/panier.php?action=ajouter', { id: Number(id), quantite: Number(quantite) || 1 });
 			majCompteur(panier.nombre);
-			notifier(quantite > 1 ? `${quantite} × ${titre} ajoutés au panier` : `${titre} ajouté au panier`);
+			ouvrirVolet(panier);
+			document.dispatchEvent(new CustomEvent('volta:panier', { detail: panier }));
 		} catch (err) {
 			notifier(err.message);
 		}
@@ -166,6 +167,69 @@
 		document.dispatchEvent(new CustomEvent('volta:favori', { detail: { id, ajoute } }));
 	});
 
+	/** Met un produit dans les favoris (« Mettre de côté » du panier). */
+	function mettreDeCote(id) {
+		favoris.add(Number(id));
+		enregistrerFavoris();
+	}
+
+	/* ─── Volet « Ajouté au panier » ───────────────────────── */
+	let voletOuvreur = null;
+	function fermerVolet() {
+		const volet = $('#volet-panier');
+		if (!volet) return;
+		volet.remove();
+		$('#volet-fond')?.remove();
+		document.body.classList.remove('volet-ouvert');
+		voletOuvreur?.focus?.();
+	}
+	function ouvrirVolet(panier) {
+		const ouvreur = document.activeElement;
+		fermerVolet();
+		voletOuvreur = ouvreur;
+		const l = panier.ajoute;
+		const fond = document.createElement('div');
+		fond.id = 'volet-fond';
+		fond.className = 'volet-fond';
+		fond.addEventListener('click', fermerVolet);
+		const volet = document.createElement('aside');
+		volet.id = 'volet-panier';
+		volet.className = 'volet';
+		volet.setAttribute('role', 'dialog');
+		volet.setAttribute('aria-modal', 'true');
+		volet.setAttribute('aria-labelledby', 'volet-titre');
+		volet.innerHTML = `
+			<div class="volet__tete"><h2 class="volet__titre" id="volet-titre">Ajouté au panier</h2>
+				<button type="button" class="volet__fermer" data-fermer-volet aria-label="Fermer">${svg('<path d="M6 6l12 12M18 6 6 18"/>')}</button></div>
+			<p class="volet__succes">${svg('<path d="m5 12 5 5 9-10"/>', 18)} Le produit a été ajouté à votre panier</p>
+			${l ? `<div class="volet__ligne">
+				<img src="${echapper(l.image)}" alt="">
+				<div><p class="volet__nom">${echapper(l.titre)}</p><p class="volet__qte">Qté : ${l.quantite}</p></div>
+				<span class="volet__prix">${echapper(l.sous_total_texte)}</span></div>` : ''}
+			${panier.suggestions && panier.suggestions.length ? `<div class="volet__suggestions"><h3>Complétez votre commande</h3>
+				<div class="volet__cartes">${panier.suggestions.map((p, i) => carte(p, i, 'texte')).join('')}</div></div>` : ''}
+			<div class="volet__pied">
+				<p class="volet__total"><span>Sous-total</span><b>${echapper(panier.total_texte)}</b></p>
+				${panier.livraison_offerte ? '<p class="volet__livraison est-offerte">Livraison offerte</p>' : `<p class="volet__livraison">Plus que ${echapper(panier.reste_pour_livraison_offerte.toLocaleString('fr-FR').replace(/[\u202f\u00a0]/g, ' '))} FCFA pour la livraison offerte</p>`}
+				<a href="panier.php" class="bouton bouton--secondaire bouton--plein">Voir le panier</a>
+				<a href="commande.php" class="bouton bouton--plein volet__commander">Passer la commande</a>
+			</div>`;
+		document.body.append(fond, volet);
+		document.body.classList.add('volet-ouvert');
+		volet.querySelector('[data-fermer-volet]').addEventListener('click', fermerVolet);
+		volet.querySelector('[data-fermer-volet]').focus();
+	}
+	document.addEventListener('keydown', (e) => {
+		if (e.key === 'Escape' && $('#volet-panier')) fermerVolet();
+		// Garde le focus dans le volet tant qu'il est ouvert.
+		if (e.key === 'Tab' && $('#volet-panier')) {
+			const focusables = $$('#volet-panier a[href], #volet-panier button:not([disabled])');
+			const premier = focusables[0], dernier = focusables[focusables.length - 1];
+			if (e.shiftKey && document.activeElement === premier) { e.preventDefault(); dernier.focus(); }
+			else if (!e.shiftKey && document.activeElement === dernier) { e.preventDefault(); premier.focus(); }
+		}
+	});
+
 	/* ─── Apparition au défilement ─────────────────────────── */
 	const observateur = new IntersectionObserver((entrees) => {
 		entrees.forEach((entree) => {
@@ -177,5 +241,5 @@
 	}, { threshold: 0.15, rootMargin: '0px 0px -40px 0px' });
 	$$('.reveal').forEach((el) => observateur.observe(el));
 
-	window.Volta = { $, $$, echapper, notifier, api, ajouterAuPanier, majCompteur, mouvementReduit, connecte, favoris, carte };
+	window.Volta = { $, $$, echapper, notifier, api, ajouterAuPanier, majCompteur, mouvementReduit, connecte, favoris, carte, mettreDeCote, fermerVolet };
 })();
