@@ -21,6 +21,55 @@ function catalogue_categories($conn) {
     return $liste;
 }
 
+/** Toutes les catégories avec leur nombre de produits, en une requête. */
+function catalogue_categories_brutes($conn) {
+    $res = mysqli_query($conn, "SELECT c.cat_id, c.cat_title, c.parent_id, c.slug, c.icone, c.ordre, COUNT(p.product_id) AS nb
+            FROM categories c LEFT JOIN products p ON p.product_cat = c.cat_id
+            GROUP BY c.cat_id ORDER BY c.ordre, c.cat_title");
+    return mysqli_fetch_all($res, MYSQLI_ASSOC);
+}
+
+/** Arbre des rayons (catégories sans parent) et de leurs sous-rayons, sur deux niveaux. */
+function catalogue_rayons($conn) {
+    $toutes = catalogue_categories_brutes($conn);
+    $rayons = [];
+    foreach ($toutes as $c) {
+        if ($c['parent_id'] === null) {
+            $rayons[(int) $c['cat_id']] = ['id' => (int) $c['cat_id'], 'nom' => $c['cat_title'], 'slug' => $c['slug'], 'icone' => $c['icone'], 'enfants' => []];
+        }
+    }
+    foreach ($toutes as $c) {
+        $parent = $c['parent_id'] === null ? null : (int) $c['parent_id'];
+        if ($parent !== null && isset($rayons[$parent])) {
+            $rayons[$parent]['enfants'][] = ['id' => (int) $c['cat_id'], 'nom' => $c['cat_title'], 'slug' => $c['slug'], 'nb' => (int) $c['nb']];
+        }
+    }
+    return array_values($rayons);
+}
+
+/**
+ * Catégorie désignée par son adresse (slug), avec son rayon parent et
+ * `ids` : elle-même et ses sous-rayons, pour filtrer les produits.
+ */
+function catalogue_categorie_par_slug($conn, $slug) {
+    $toutes = catalogue_categories_brutes($conn);
+    foreach ($toutes as $c) {
+        if ($c['slug'] !== (string) $slug) continue;
+        $id = (int) $c['cat_id'];
+        $categorie = ['id' => $id, 'nom' => $c['cat_title'], 'slug' => $c['slug'], 'parent' => null, 'ids' => [$id]];
+        foreach ($toutes as $autre) {
+            if ($c['parent_id'] !== null && (int) $autre['cat_id'] === (int) $c['parent_id']) {
+                $categorie['parent'] = ['id' => (int) $autre['cat_id'], 'nom' => $autre['cat_title'], 'slug' => $autre['slug']];
+            }
+            if ($autre['parent_id'] !== null && (int) $autre['parent_id'] === $id) {
+                $categorie['ids'][] = (int) $autre['cat_id'];
+            }
+        }
+        return $categorie;
+    }
+    return null;
+}
+
 function catalogue_marques($conn) {
     $res = mysqli_query($conn, "SELECT brand_id, brand_title FROM brands ORDER BY brand_title");
     $liste = [];

@@ -88,6 +88,18 @@ verifier($orphelins === 0, "les 28 appareils d'origine sont tous rangés dans un
 $anciennes = mysqli_fetch_all(mysqli_query($conn, "SELECT cat_id FROM categories WHERE cat_id BETWEEN 1 AND 8"), MYSQLI_ASSOC);
 verifier(count($anciennes) === 8, "les catégories 1 à 8 gardent leur numéro (paniers et commandes intacts)");
 
+echo PHP_EOL . "Rayons" . PHP_EOL;
+$arbre = catalogue_rayons($conn);
+verifier(count($arbre) === 8 && $arbre[0]['slug'] === 'telephones-tablettes', "8 rayons, « Téléphones & tablettes » en premier");
+$tel = $arbre[0];
+$smart = array_values(array_filter($tel['enfants'], fn($e) => $e['slug'] === 'smartphones'))[0] ?? null;
+verifier($smart !== null && $smart['nb'] >= 1, "le rayon téléphones contient les smartphones, avec leur nombre de produits");
+$cat_tel = catalogue_categorie_par_slug($conn, 'telephones-tablettes');
+verifier($cat_tel !== null && $smart !== null && in_array($smart['id'], $cat_tel['ids'], true), "un rayon englobe les ids de ses sous-rayons");
+verifier(catalogue_categorie_par_slug($conn, 'smartphones')['parent']['slug'] === 'telephones-tablettes', "un sous-rayon connaît son rayon");
+verifier(catalogue_categorie_par_slug($conn, 'smartphones')['ids'] === [1], "un sous-rayon ne contient que lui-même");
+verifier(catalogue_categorie_par_slug($conn, "x' OR 1=1 -- ") === null, "une adresse piégée ne trouve aucune catégorie");
+
 verifier(prix_fcfa(25000) === '25 000 FCFA', "prix formaté en FCFA");
 verifier(prix_fcfa(700) === '700 FCFA', "petit prix formaté en FCFA");
 
