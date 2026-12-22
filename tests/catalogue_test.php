@@ -16,17 +16,17 @@ function verifier($condition, $message) {
 echo "Catalogue" . PHP_EOL;
 
 $cats = catalogue_categories($conn);
-verifier(count($cats) === 8, "8 univers high-tech");
+verifier(count($cats) === 27, "27 catégories : 8 rayons et 19 sous-rayons");
 verifier($cats[0]['nom'] === 'Smartphones', "le premier univers est « Smartphones »");
 
 $marques = catalogue_marques($conn);
-verifier(count($marques) === 12, "12 marques");
+verifier(count($marques) === 16, "16 marques");
 
 $p1 = catalogue_produits($conn, ['page' => 1]);
-verifier($p1['total'] === 28, "28 produits au total");
+verifier($p1['total'] === 40, "40 produits au total (28 appareils + 12 de démonstration)");
 verifier(count($p1['items']) === 9, "9 produits par page");
-verifier($p1['pages'] === 4, "4 pages");
-verifier(count(catalogue_produits($conn, ['page' => 4])['items']) === 1, "1 produit en page 4");
+verifier($p1['pages'] === 5, "5 pages");
+verifier(count(catalogue_produits($conn, ['page' => 5])['items']) === 4, "4 produits en page 5");
 
 $phones = catalogue_produits($conn, ['cat' => 1]);
 verifier($phones['total'] === 7, "7 smartphones");
@@ -64,13 +64,29 @@ mysqli_query($conn, "DELETE FROM customer_order WHERE tr_id = 'TEST-VENTES'");
 verifier(count($ventes) === 4, "4 meilleures ventes");
 verifier($ventes[0]['id'] === 16, "le produit le plus commandé arrive en tête");
 verifier(count(array_unique(array_column($ventes, 'id'))) === 4, "aucun produit en double");
-verifier(count(catalogue_meilleures_ventes($conn, 99)) === 28, "jamais plus que le catalogue : les produits jamais vendus complètent la liste");
+verifier(count(catalogue_meilleures_ventes($conn, 99)) === 40, "jamais plus que le catalogue : les produits jamais vendus complètent la liste");
 verifier(isset(catalogue_tous($conn)[0]['mots']), "un produit expose ses mots-clés pour la recherche");
 $tous = catalogue_tous($conn);
 $avec = fn($mot) => count(array_filter($tous, fn($p) => str_contains($p['mots'], $mot)));
 verifier($avec('téléphone') === 7, "les 7 smartphones répondent à « téléphone »");
 verifier($avec('télévision') === 2, "les 2 TV répondent à « télévision »");
 verifier($avec('laptop') === 4, "les 4 ordinateurs répondent à « laptop »");
+
+echo PHP_EOL . "Schéma (migration 004)" . PHP_EOL;
+$colonne = fn($table, $col) => mysqli_num_rows(mysqli_query($conn, "SHOW COLUMNS FROM $table LIKE '$col'")) === 1;
+foreach (['parent_id', 'slug', 'icone', 'ordre'] as $c) verifier($colonne('categories', $c), "categories a la colonne $c");
+foreach (['product_old_price', 'product_stock', 'product_created_at', 'product_deal_fin'] as $c) verifier($colonne('products', $c), "products a la colonne $c");
+verifier(mysqli_num_rows(mysqli_query($conn, "SHOW TABLES LIKE 'product_attributes'")) === 1, "la table product_attributes existe");
+$rayons = $colonne('categories', 'parent_id')
+    ? array_column(mysqli_fetch_all(mysqli_query($conn, "SELECT slug FROM categories WHERE parent_id IS NULL ORDER BY ordre, cat_title"), MYSQLI_ASSOC), 'slug')
+    : [];
+verifier($rayons === ['telephones-tablettes', 'electronique', 'electromenager', 'informatique', 'maison-bureau', 'beaute-sante', 'mode', 'jeux-jouets'], "les 8 rayons, dans l'ordre de la maquette");
+$orphelins = $colonne('categories', 'parent_id')
+    ? (int) mysqli_fetch_row(mysqli_query($conn, "SELECT COUNT(*) FROM products p JOIN categories c ON c.cat_id = p.product_cat WHERE p.product_id <= 28 AND c.parent_id IS NULL"))[0]
+    : -1;
+verifier($orphelins === 0, "les 28 appareils d'origine sont tous rangés dans un sous-rayon");
+$anciennes = mysqli_fetch_all(mysqli_query($conn, "SELECT cat_id FROM categories WHERE cat_id BETWEEN 1 AND 8"), MYSQLI_ASSOC);
+verifier(count($anciennes) === 8, "les catégories 1 à 8 gardent leur numéro (paniers et commandes intacts)");
 
 verifier(prix_fcfa(25000) === '25 000 FCFA', "prix formaté en FCFA");
 verifier(prix_fcfa(700) === '700 FCFA', "petit prix formaté en FCFA");
