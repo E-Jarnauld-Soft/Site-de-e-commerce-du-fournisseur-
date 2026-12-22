@@ -143,6 +143,37 @@ verifier($f(['prix_min' => 'abc'])['total'] === 4, "un prix illisible est ignor�
 verifier($f(['q' => "' OR '1'='1"])['total'] === 0, "une recherche piégée ne renvoie rien");
 $nettoyer_filtres();
 
+echo PHP_EOL . "Fiche produit" . PHP_EOL;
+verifier(catalogue_echeance_3x(98000) === 32667, "3 × 32 667 pour 98 000 FCFA");
+verifier(catalogue_echeance_3x(49999) === null, "pas de paiement en 3 fois sous 50 000");
+verifier(catalogue_echeance_3x(50000) === 16667, "paiement en 3 fois dès 50 000 (16 667)");
+$nettoyer_fiche = function () use ($conn) {
+    mysqli_query($conn, "DELETE FROM avis WHERE product_id = 4 AND user_id IN (990001, 990002)");
+    mysqli_query($conn, "DELETE FROM product_images WHERE product_id = 4 AND chemin LIKE 'test/%'");
+};
+$nettoyer_fiche();
+$fiche = catalogue_fiche($conn, 4);
+verifier($fiche !== null && $fiche['titre'] === 'Galaxy A15', "la fiche du produit 4 est le Galaxy A15");
+verifier($fiche['note_moyenne'] === null && $fiche['nb_avis'] === 0, "sans avis : pas de note, 0 avis");
+verifier($fiche['images'] === [$fiche['image']], "sans photos en plus : seulement l'image principale");
+verifier(in_array(['nom' => 'Mémoire', 'valeur' => '128 Go'], $fiche['attributs'], true), "les caractéristiques reprennent la mémoire (128 Go)");
+verifier($fiche['echeance_3x'] === 35000, "105 000 FCFA → 3 × 35 000");
+mysqli_query($conn, "INSERT INTO avis (product_id, user_id, note, texte) VALUES (4, 990001, 5, 'Très bon'), (4, 990002, 4, 'Bien')");
+mysqli_query($conn, "INSERT INTO product_images (product_id, chemin, ordre) VALUES (4, 'test/dos.svg', 2), (4, 'test/face.svg', 1)");
+$fiche = catalogue_fiche($conn, 4);
+verifier($fiche['note_moyenne'] === 4.5 && $fiche['nb_avis'] === 2, "deux avis (5 et 4) → 4,5 sur 2 avis");
+verifier(array_slice($fiche['images'], 1) === ['assets/prod_images/test/face.svg', 'assets/prod_images/test/dos.svg'], "les photos en plus suivent l'image principale, dans l'ordre");
+verifier(count($fiche['avis']) === 2 && $fiche['avis'][0]['note'] >= 1, "la fiche liste les avis");
+$doublon = @mysqli_query($conn, "INSERT INTO avis (product_id, user_id, note, texte) VALUES (4, 990001, 3, 'Encore')");
+verifier($doublon === false, "un client ne laisse qu'un avis par produit");
+$nettoyer_fiche();
+verifier(catalogue_fiche($conn, 99999) === null, "un produit inexistant n'a pas de fiche");
+$lies = catalogue_lies($conn, 4);
+verifier(count($lies) === 5 && !in_array(4, array_column($lies, 'id'), true), "5 produits liés, jamais le produit lui-même");
+verifier($lies[0]['categorie'] === 'Smartphones', "les produits du même sous-rayon viennent d'abord");
+$lies_ipad = array_column(catalogue_lies($conn, 12, 20), 'categorie');
+verifier(in_array('Smartphones', $lies_ipad, true) && $lies_ipad[0] === 'Tablettes', "puis ceux du même rayon (iPad → tablettes, puis téléphones)");
+
 verifier(prix_fcfa(25000) === '25 000 FCFA', "prix formaté en FCFA");
 verifier(prix_fcfa(700) === '700 FCFA', "petit prix formaté en FCFA");
 

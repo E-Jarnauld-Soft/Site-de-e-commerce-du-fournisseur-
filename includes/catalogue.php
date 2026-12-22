@@ -319,6 +319,66 @@ function catalogue_produit($conn, $id) {
     return $row ? catalogue_formater($row) : null;
 }
 
+// ─── Fiche produit ─────────────────────────────────────────────────
+const CATALOGUE_SEUIL_3X = 50000;
+
+/** Montant d'une échéance du paiement en 3 fois (arrondi au franc supérieur), ou null sous 50 000 FCFA. */
+function catalogue_echeance_3x($prix) {
+    $prix = (int) $prix;
+    return $prix >= CATALOGUE_SEUIL_3X ? (int) ceil($prix / 3) : null;
+}
+
+/**
+ * Produit complet pour sa fiche : images (la principale d'abord), caractéristiques,
+ * avis, note moyenne (1 décimale, null sans avis) et échéance du paiement en 3 fois.
+ */
+function catalogue_fiche($conn, $id) {
+    $produit = catalogue_produit($conn, $id);
+    if ($produit === null) return null;
+    $id = $produit['id'];
+
+    $images = [$produit['image']];
+    foreach (catalogue_requete($conn, 'SELECT chemin FROM product_images WHERE product_id = ? ORDER BY ordre, id', 'i', [$id]) as $r) {
+        $images[] = 'assets/prod_images/' . $r['chemin'];
+    }
+    $attributs = array_map(fn($r) => ['nom' => $r['nom'], 'valeur' => $r['valeur']],
+        catalogue_requete($conn, 'SELECT nom, valeur FROM product_attributes WHERE product_id = ? ORDER BY nom, valeur', 'i', [$id]));
+    $avis = array_map(fn($r) => [
+            'note'   => (int) $r['note'],
+            'texte'  => $r['texte'],
+            'auteur' => $r['first_name'] !== null ? $r['first_name'] . ' ' . mb_substr((string) $r['last_name'], 0, 1) . '.' : 'Client Volta',
+            'date'   => substr($r['cree_le'], 0, 10),
+        ],
+        catalogue_requete($conn, 'SELECT a.note, a.texte, a.cree_le, u.first_name, u.last_name FROM avis a LEFT JOIN user_info u ON u.user_id = a.user_id WHERE a.product_id = ? ORDER BY a.cree_le DESC, a.id DESC', 'i', [$id]));
+    $nb = count($avis);
+
+    return $produit + [
+        'images'       => $images,
+        'attributs'    => $attributs,
+        'avis'         => $avis,
+        'nb_avis'      => $nb,
+        'note_moyenne' => $nb ? round(array_sum(array_column($avis, 'note')) / $nb, 1) : null,
+        'echeance_3x'  => catalogue_echeance_3x($produit['prix']),
+    ];
+}
+
+/** Produits à proposer sous la fiche : même sous-rayon d'abord, puis même rayon ; jamais le produit lui-même. */
+function catalogue_lies($conn, $id, $n = 5) {
+    $id = (int) $id;
+    $n = max(1, min(40, (int) $n));
+    $lignes = catalogue_requete($conn, "SELECT p.*, c.cat_title, b.brand_title
+            FROM products p
+            JOIN products moi ON moi.product_id = ?
+            JOIN categories c ON c.cat_id = p.product_cat
+            JOIN categories cm ON cm.cat_id = moi.product_cat
+            LEFT JOIN brands b ON b.brand_id = p.product_brand
+            WHERE p.product_id <> moi.product_id
+              AND (p.product_cat = moi.product_cat OR c.parent_id = COALESCE(cm.parent_id, cm.cat_id))
+            ORDER BY (p.product_cat = moi.product_cat) DESC, p.product_stock > 0 DESC, ABS(p.product_price - moi.product_price), p.product_id
+            LIMIT ?", 'ii', [$id, $n]);
+    return array_map('catalogue_formater', $lignes);
+}
+
 // Tous les produits, pour le mur 3D du hero (ordre fixe).
 function catalogue_tous($conn) {
     $res = mysqli_query($conn, "SELECT p.*, c.cat_title, b.brand_title

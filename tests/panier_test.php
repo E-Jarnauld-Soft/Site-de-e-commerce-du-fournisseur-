@@ -59,5 +59,16 @@ panier_ajouter($conn, $uid, 16);
 verifier(panier_nombre($conn, $uid + 100000) === 0, "un autre client ne voit pas ce panier");
 verifier(panier_retirer($conn, $uid + 100000, 16) === false, "un autre client ne peut pas le modifier");
 
+echo "Quantité choisie sur la fiche produit" . PHP_EOL;
+panier_retirer($conn, $uid, 16);
+verifier(panier_ajouter($conn, $uid, 17, 3) === true, "on ajoute 3 casques d'un coup");
+verifier(panier_contenu($conn, $uid)['lignes'][0]['quantite'] === 3, "la ligne compte 3 pièces");
+panier_modifier($conn, $uid, 17, 8);
+panier_ajouter($conn, $uid, 17, 5);
+verifier(panier_contenu($conn, $uid)['lignes'][0]['quantite'] === PANIER_QTE_MAX, "8 + 5 plafonne à " . PANIER_QTE_MAX);
+panier_retirer($conn, $uid, 17);
+verifier(panier_ajouter($conn, $uid, 3) === false, "un produit épuisé (Aqua 2, stock 0) est refusé");
+verifier(panier_nombre($conn, $uid) === 0, "et il n'entre pas dans le panier");
+
 nettoyer_client_test($conn, $email);
 bilan();

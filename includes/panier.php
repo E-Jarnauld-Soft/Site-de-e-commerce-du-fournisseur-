@@ -10,22 +10,24 @@ function panier_borner_quantite($qte) {
     return max(1, min(PANIER_QTE_MAX, (int) $qte));
 }
 
-function panier_ajouter($conn, $uid, $pid) {
-    $uid = (int) $uid; $pid = (int) $pid;
+/** Ajoute $qte pièces (1 à PANIER_QTE_MAX au total) ; refuse un produit inconnu ou épuisé. */
+function panier_ajouter($conn, $uid, $pid, $qte = 1) {
+    $uid = (int) $uid; $pid = (int) $pid; $qte = panier_borner_quantite($qte);
     $produit = catalogue_produit($conn, $pid);
-    if ($produit === null) return false;
+    if ($produit === null || !$produit['en_stock']) return false;
 
     $stmt = $conn->prepare('SELECT qty FROM cart WHERE user_id = ? AND p_id = ? LIMIT 1');
     $stmt->bind_param('ii', $uid, $pid);
     $stmt->execute();
     $ligne = $stmt->get_result()->fetch_assoc();
-    if ($ligne) return panier_modifier($conn, $uid, $pid, (int) $ligne['qty'] + 1);
+    if ($ligne) return panier_modifier($conn, $uid, $pid, (int) $ligne['qty'] + $qte);
 
     $titre = $produit['titre'];
     $image = substr($produit['image'], strlen('assets/prod_images/'));
     $prix = $produit['prix'];
-    $stmt = $conn->prepare("INSERT INTO cart (p_id, ip_add, user_id, product_title, product_image, qty, price, total_amount) VALUES (?, '', ?, ?, ?, 1, ?, ?)");
-    $stmt->bind_param('iissii', $pid, $uid, $titre, $image, $prix, $prix);
+    $stmt = $conn->prepare("INSERT INTO cart (p_id, ip_add, user_id, product_title, product_image, qty, price, total_amount) VALUES (?, '', ?, ?, ?, ?, ?, ?)");
+    $total = $prix * $qte;
+    $stmt->bind_param('iissiii', $pid, $uid, $titre, $image, $qte, $prix, $total);
     return $stmt->execute();
 }
 

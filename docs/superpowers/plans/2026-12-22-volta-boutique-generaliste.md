@@ -241,6 +241,28 @@ Chacun sera découpé en tâches de la même forme (test, échec, code, succès,
   - `catalogue_lies` ne renvoie jamais le produit lui-même.
 - **Page :** `produit.php?id=`.
 
+#### Découpage (22/12/2026)
+
+**Tâche 2.1 : migration 005, `catalogue_fiche`, `catalogue_lies`, quantité au panier**
+- Tests « Fiche produit » dans `tests/catalogue_test.php` :
+  - `echeance_3x` : 98 000 → 32 667, 49 999 → null, 50 000 → 16 667 ;
+  - un produit sans avis → `note_moyenne` null, `nb_avis` 0 ; avec deux avis de test (5 et 4) → 4,5 et 2 ;
+  - `images[]` commence toujours par l'image principale, puis les images de `product_images` dans l'ordre ;
+  - `attributs` reprend `product_attributes` ;
+  - `catalogue_lies(4)` : jamais le produit 4, 5 au plus, les smartphones d'abord ;
+  - produit inexistant → null.
+- Tests dans `tests/panier_test.php` : `panier_ajouter($conn, $uid, $pid, 3)` met 3 pièces ; 8 + 5 plafonne à 10 ; un produit épuisé (stock 0) est refusé.
+- Migration `005_fiche_produit.sql` : `product_images`, `avis` (UNIQUE(product_id, user_id), note 1 à 5).
+- Commit « Fiche produit : images, avis, produits liés, quantité au panier (migration 005) ».
+
+**Tâche 2.2 : API, page `produit.php`, WhatsApp**
+- `GET api/catalogue.php?action=fiche&id=` → `catalogue_fiche` + `lies` + `whatsapp` (lien ou null) ; id inconnu → 404.
+- `POST api/panier.php?action=ajouter {id, quantite}`.
+- `includes/config.php` : `VOLTA_WHATSAPP` (vide tant que Christian ne l'a pas donné : le bouton est alors masqué) et `volta_lien_whatsapp(array $produit, string $adresse): ?string`.
+- Page : fil d'Ariane, vignettes + grande image, titre, note (masquée sans avis), prix, ancien prix, « 3 × … », caractéristiques, encart quantité/panier/WhatsApp/garanties, onglets Description / Caractéristiques / Avis / Livraison, « Souvent achetés ensemble ». Les cartes de tout le site mènent à la fiche.
+- Tests HTTP dans `tests/parcours_catalogue.sh` : fiche 200 avec le titre, 404 pour un id inconnu, action `fiche` renvoie `lies` sans le produit.
+- Commit « Fiche produit : page produit.php (écran 5 de la maquette) ».
+
 ### Lot 3 : panier
 - **Migration 006 :** `codes_promo(code VARCHAR(30) PRIMARY KEY, type ENUM('pourcent','montant'), valeur INT, minimum INT DEFAULT 0, debut DATETIME, fin DATETIME, actif TINYINT)`.
 - **Règle :** le code promo est gardé en session, jamais dans le navigateur. Le serveur le revalide à chaque calcul.
