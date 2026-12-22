@@ -32,7 +32,10 @@ page_debut(['titre' => 'Mes commandes', 'classe' => 'page-interieure']);
 								<p class="commande__date">Passée le <?= e(date('d/m/Y', strtotime($c['cree_le']))) ?> · <?= e($c['paiement_texte']) ?></p>
 								<p class="commande__statut statut--<?= e($c['statut']) ?>"><?= e($c['statut_texte']) ?></p>
 							</div>
-							<p class="commande__total"><?= e($c['total_texte']) ?></p>
+							<div class="commande__droite">
+								<p class="commande__total"><?= e($c['total_texte']) ?></p>
+								<a href="suivi.php?ref=<?= e(rawurlencode($c['reference'])) ?>" class="bouton commande__suivre">Suivre</a>
+							</div>
 						</header>
 						<ul class="commande__lignes">
 							<?php foreach ($c['lignes'] as $l): ?>

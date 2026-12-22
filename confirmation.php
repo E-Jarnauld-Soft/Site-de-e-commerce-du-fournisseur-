@@ -61,7 +61,7 @@ page_debut(['titre' => 'Commande ' . $commande['reference'], 'classe' => 'page-i
 				</ul>
 
 				<div class="confirmation__actions">
-					<a href="commandes.php" class="bouton bouton--plein">Suivre mes commandes</a>
+					<a href="suivi.php?ref=<?= e(rawurlencode($commande['reference'])) ?>" class="bouton bouton--plein">Suivre ma commande</a>
 					<a href="index.php" class="bouton">Continuer mes achats</a>
 				</div>
 			</div>

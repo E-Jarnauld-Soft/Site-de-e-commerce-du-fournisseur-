@@ -777,3 +777,61 @@ main { max-width: var(--largeur); margin: 0 auto; padding: 0 var(--marge) 96px; 
 	.commande__lignes li { grid-template-columns: 40px 1fr auto; }
 	.commande__lignes li .commande__montant { grid-column: 2 / -1; text-align: left; }
 }
+
+/* ═══ Suivi de commande (écran 8), administration, avis ═══════ */
+.page-suivi, .page-admin { display: flex; flex-direction: column; gap: 20px; padding-top: 24px; }
+.suivi__tete { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; }
+.suivi__titre { margin: 0; font-size: clamp(22px, 3vw, 30px); font-weight: 800; letter-spacing: var(--approche-titre); }
+.suivi__meta { margin: 6px 0 0; color: var(--texte-doux); }
+.suivi__grille { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.suivi__bloc { display: flex; flex-direction: column; gap: 12px; padding: 24px; background: var(--surface); border: 1px solid var(--filet); border-radius: var(--rayon); min-width: 0; }
+.suivi__sous-titre { margin: 0; font-size: 17px; font-weight: 800; }
+.suivi__texte { margin: 0; line-height: 1.6; color: var(--texte-doux); }
+.suivi__avis { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; font-size: 13px; font-weight: 700; color: var(--cta-fonce); }
+.suivi__aide { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; }
+.suivi__bloc .commande__lignes { padding: 0; }
+.suivi__bloc .commande__titre { display: flex; flex-direction: column; }
+.suivi__bloc .commande__titre > a:first-child { color: var(--encre); text-decoration: none; }
+.jalons { position: relative; margin: 0; padding: 0; list-style: none; }
+.jalon { position: relative; display: flex; gap: 14px; padding-bottom: 22px; }
+.jalon:last-child { padding-bottom: 0; }
+.jalon:not(:last-child)::before { content: ''; position: absolute; left: 15px; top: 32px; bottom: 0; width: 2px; background: var(--filet); }
+.jalon.est-atteint:not(:last-child)::before { background: #16A34A; }
+.jalon__rond { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--surface); border: 2px solid var(--filet); color: var(--texte-doux); font-weight: 800; }
+.jalon.est-atteint .jalon__rond { background: #16A34A; border-color: #16A34A; color: #fff; }
+.jalon.est-courant .jalon__rond { background: var(--accent); border-color: var(--accent); }
+.jalon.est-annule .jalon__rond { background: #DC2626; border-color: #DC2626; color: #fff; }
+.jalon__texte { display: flex; flex-direction: column; gap: 2px; padding-top: 4px; font-size: 13px; color: var(--texte-doux); }
+.jalon__texte b { font-size: 15px; color: var(--encre); }
+.jalon:not(.est-atteint):not(.est-annule) .jalon__texte b { color: var(--texte-doux); }
+.commande__droite { display: flex; align-items: center; gap: 14px; }
+.commande__suivre { min-height: 40px; padding: 0 18px; }
+.admin__message { margin: 0; padding: 12px 16px; border-radius: 12px; background: var(--accent-voile); font-weight: 600; }
+.admin__filtres { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin__filtres a { padding: 8px 14px; border: 1px solid var(--filet); border-radius: var(--pilule); background: var(--surface); font-size: 13px; font-weight: 600; color: var(--encre); text-decoration: none; }
+.admin__filtres a[aria-current] { background: var(--encre); border-color: var(--encre); color: #fff; }
+.admin__liste { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.admin__commande { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 16px; padding: 18px 20px; background: var(--surface); border: 1px solid var(--filet); border-radius: var(--rayon-petit); }
+.admin__infos { min-width: 0; flex: 1 1 320px; }
+.admin__infos .commande__statut { margin: 0 0 0 8px; vertical-align: middle; }
+.admin__droite { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.admin__form { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+.admin__form select, .admin__form input { min-height: 42px; padding: 0 12px; border: 1px solid var(--filet); border-radius: 10px; font: inherit; font-size: 14px; }
+.admin__form .bouton { min-height: 42px; border: 0; cursor: pointer; font: inherit; font-weight: 700; }
+.form-avis { display: flex; flex-direction: column; gap: 12px; margin-bottom: 24px; padding: 18px; border: 1px dashed var(--filet); border-radius: var(--rayon-petit); }
+.form-avis__note { margin: 0; padding: 0; border: 0; }
+.form-avis__note legend { margin-bottom: 6px; padding: 0; font-size: 14px; font-weight: 700; }
+.form-avis__etoiles { display: flex; flex-direction: row-reverse; justify-content: flex-end; gap: 2px; }
+.form-avis__etoiles input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.form-avis__etoiles label { font-size: 30px; line-height: 1; color: var(--filet); cursor: pointer; padding: 4px; }
+.form-avis__etoiles input:checked ~ label, .form-avis__etoiles label:hover, .form-avis__etoiles label:hover ~ label { color: #F59E0B; }
+.form-avis__etoiles input:focus-visible + label { outline: 2px solid var(--accent); border-radius: 6px; }
+.form-avis textarea { width: 100%; padding: 12px 14px; border: 1px solid var(--filet); border-radius: 12px; font: inherit; font-size: 15px; resize: vertical; }
+.form-avis .bouton { align-self: flex-start; width: auto; border: 0; cursor: pointer; font: inherit; font-weight: 700; }
+@media (max-width: 860px) { .suivi__grille { grid-template-columns: 1fr; } }
+@media (max-width: 560px) {
+	.commande__tete { flex-wrap: wrap; }
+	.admin__droite { align-items: stretch; width: 100%; }
+	.admin__form { justify-content: stretch; }
+	.admin__form > * { flex: 1 1 100%; }
+}

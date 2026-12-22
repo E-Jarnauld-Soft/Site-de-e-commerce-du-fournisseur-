@@ -59,6 +59,30 @@
 		onglet.scrollIntoView({ block: 'center' });
 	}));
 
+	// Lien « Donner mon avis » (produit.php?id=…#avis) : ouvre l'onglet sur le formulaire.
+	if (location.hash === '#avis' && $('#tab-avis')) {
+		ouvrirOnglet($('#tab-avis'));
+		$('#onglet-avis').scrollIntoView({ block: 'start' });
+	}
+
+	/* ─── Formulaire d'avis (client dont la commande est livrée) ── */
+	const formAvis = $('#form-avis');
+	if (formAvis) {
+		formAvis.addEventListener('submit', async (e) => {
+			e.preventDefault();
+			const note = formAvis.querySelector('input[name="note"]:checked');
+			const erreur = $('#erreur-avis');
+			if (!note) { erreur.textContent = 'Choisissez une note de 1 à 5 étoiles.'; return; }
+			try {
+				await window.Volta.api('api/avis.php', { id: Number(formAvis.dataset.produit), note: Number(note.value), texte: formAvis.texte.value });
+				location.hash = 'avis';
+				location.reload();
+			} catch (err) {
+				erreur.textContent = err.message;
+			}
+		});
+	}
+
 	/* ─── Produits liés ────────────────────────────────────────── */
 	const donnees = $('#donnees-lies');
 	if (donnees) {

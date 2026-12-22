@@ -20,6 +20,9 @@
 		exit;
 	}
 
+	$client = client_connecte();
+	$peut_noter = $client && avis_peut_noter($conn, $client['id'], $fiche['id']);
+
 	// Fil d'Ariane : rayon › sous-rayon du produit.
 	$rayon = $sous_rayon = null;
 	foreach (catalogue_rayons($conn) as $r) {
@@ -139,6 +142,23 @@
 					</dl>
 				</div>
 				<div class="onglets__panneau" role="tabpanel" id="onglet-avis" aria-labelledby="tab-avis" tabindex="0" hidden>
+					<?php if ($peut_noter): ?>
+					<form class="form-avis" id="form-avis" data-produit="<?= (int) $fiche['id'] ?>" novalidate>
+						<fieldset class="form-avis__note">
+							<legend>Votre note sur ce produit *</legend>
+							<div class="form-avis__etoiles">
+							<?php for ($n = 5; $n >= 1; $n--): ?>
+							<input type="radio" name="note" id="note-<?= $n ?>" value="<?= $n ?>"><label for="note-<?= $n ?>" title="<?= $n ?> sur 5"><span class="visuellement-cache"><?= $n ?> sur 5</span>★</label>
+							<?php endfor; ?>
+							</div>
+						</fieldset>
+						<label class="champ champ--large">Votre avis (facultatif)
+							<textarea name="texte" maxlength="1000" rows="4" placeholder="Qualité, livraison, ce qui vous a plu…"></textarea>
+						</label>
+						<p class="champ__erreur" id="erreur-avis" role="alert"></p>
+						<button type="submit" class="bouton bouton--plein">Publier mon avis</button>
+					</form>
+					<?php endif; ?>
 					<?php if (!$fiche['avis']): ?>
 					<p>Aucun avis pour le moment. Les clients pourront noter ce produit après sa livraison.</p>
 					<?php else: ?>
