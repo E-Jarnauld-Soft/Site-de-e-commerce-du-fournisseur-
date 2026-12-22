@@ -100,6 +100,49 @@ verifier(catalogue_categorie_par_slug($conn, 'smartphones')['parent']['slug'] ==
 verifier(catalogue_categorie_par_slug($conn, 'smartphones')['ids'] === [1], "un sous-rayon ne contient que lui-même");
 verifier(catalogue_categorie_par_slug($conn, "x' OR 1=1 -- ") === null, "une adresse piégée ne trouve aucune catégorie");
 
+echo PHP_EOL . "Filtres" . PHP_EOL;
+// Données propres au test : une sous-catégorie sous « Mode » et 4 produits A, B, C, D.
+$nettoyer_filtres = function () use ($conn) {
+    mysqli_query($conn, "DELETE FROM product_attributes WHERE product_id BETWEEN 9001 AND 9004");
+    mysqli_query($conn, "DELETE FROM products WHERE product_id BETWEEN 9001 AND 9004");
+    mysqli_query($conn, "DELETE FROM categories WHERE cat_id = 990");
+};
+$nettoyer_filtres();
+mysqli_query($conn, "INSERT INTO categories (cat_id, cat_title, parent_id, slug, ordre) VALUES (990, 'Test filtres', 107, 'test-filtres', 99)");
+mysqli_query($conn, "INSERT INTO products (product_id, product_cat, product_brand, product_title, product_price, product_old_price, product_desc, product_image, product_keywords, product_condition, product_stock, product_created_at) VALUES
+  (9001, 990, 1, 'Produit A', 100000, 125000, '', 'a.svg', '', 'neuf', 5, '2026-01-04'),
+  (9002, 990, 1, 'Produit B',  50000, NULL,   '', 'b.svg', '', 'neuf', 0, '2026-01-03'),
+  (9003, 990, 8, 'Produit C',  80000, NULL,   '', 'c.svg', '', 'neuf', 3, '2026-01-02'),
+  (9004, 990, 8, 'Produit D',  30000, NULL,   '', 'd.svg', '', 'occasion', 2, '2026-01-01')");
+mysqli_query($conn, "INSERT INTO product_attributes (product_id, nom, valeur) VALUES (9001, 'Mémoire', '128 Go'), (9002, 'Mémoire', '64 Go'), (9003, 'Mémoire', '128 Go')");
+$ids_test = catalogue_categorie_par_slug($conn, 'test-filtres')['ids'];
+$titres = fn($r) => array_column($r['items'], 'titre');
+$f = fn(array $extra = []) => catalogue_filtrer($conn, ['ids' => $ids_test] + $extra);
+
+verifier($f()['total'] === 4, "la sous-catégorie de test contient 4 produits");
+$mode = catalogue_filtrer($conn, ['ids' => catalogue_categorie_par_slug($conn, 'mode')['ids'], 'par_page' => 100]);
+verifier(count(array_intersect(['Produit A', 'Produit B', 'Produit C', 'Produit D'], $titres($mode))) === 4, "filtrer sur le rayon « Mode » montre aussi les produits de ses sous-rayons");
+verifier($f(['marques' => [1, 8]])['total'] === 4, "deux marques cochées s'additionnent");
+verifier($titres($f(['marques' => [1], 'attributs' => ['Mémoire' => ['128 Go']]])) === ['Produit A'], "marque et mémoire se restreignent : Samsung + 128 Go → A");
+$sam = $f(['marques' => [1]]);
+$nb_marque = array_column($sam['facettes']['marques'], 'nb', 'nom');
+verifier(($nb_marque['Tecno'] ?? 0) === 2, "avec Samsung coché, Tecno garde son compteur (2)");
+$nb_mem = array_column($sam['facettes']['attributs']['Mémoire'] ?? [], 'nb', 'valeur');
+verifier(($nb_mem['128 Go'] ?? 0) === 1 && ($nb_mem['64 Go'] ?? 0) === 1, "les compteurs de mémoire tiennent compte de la marque cochée");
+verifier($titres($f(['prix_min' => 40000, 'prix_max' => 90000, 'tri' => 'prix_asc'])) === ['Produit B', 'Produit C'], "fourchette de prix 40 000 – 90 000 → B et C");
+verifier($f(['dispo' => true])['total'] === 3 && !in_array('Produit B', $titres($f(['dispo' => true])), true), "« En stock » écarte B (stock 0)");
+verifier($titres($f(['tri' => 'prix_asc'])) === ['Produit D', 'Produit B', 'Produit C', 'Produit A'], "tri par prix croissant : D, B, C, A");
+verifier($titres($f(['etats' => ['occasion']])) === ['Produit D'], "filtre « Occasion » → D");
+$a = array_values(array_filter($f()['items'], fn($p) => $p['titre'] === 'Produit A'))[0];
+verifier($a['remise_pct'] === 20 && $a['ancien_prix_texte'] === '125 000 FCFA' && $a['en_stock'] === true, "A : remise de 20 %, ancien prix 125 000 FCFA, en stock");
+$loin = $f(['page' => 999]);
+verifier($loin['page'] === $loin['pages'], "une page trop loin ramène à la dernière");
+verifier($f(['par_page' => 7])['par_page'] === 40, "un nombre par page farfelu retombe à 40");
+verifier($f(['tri' => 'xyz'])['total'] === 4, "un tri inconnu ne casse rien");
+verifier($f(['prix_min' => 'abc'])['total'] === 4, "un prix illisible est ignoré");
+verifier($f(['q' => "' OR '1'='1"])['total'] === 0, "une recherche piégée ne renvoie rien");
+$nettoyer_filtres();
+
 verifier(prix_fcfa(25000) === '25 000 FCFA', "prix formaté en FCFA");
 verifier(prix_fcfa(700) === '700 FCFA', "petit prix formaté en FCFA");
 

@@ -91,6 +91,157 @@ function catalogue_formater($row) {
         'description' => $row['product_desc'],
         'etat'        => $row['product_condition'] ?? 'neuf',
         'mots'        => $row['product_keywords'] ?? '',
+    ] + catalogue_remise($row);
+}
+
+/** Ancien prix, remise en % et disponibilité (colonnes ajoutées par la migration 004). */
+function catalogue_remise($row) {
+    $prix = (int) $row['product_price'];
+    $ancien = isset($row['product_old_price']) ? (int) $row['product_old_price'] : 0;
+    $remise = $ancien > $prix;
+    return [
+        'ancien_prix'       => $remise ? $ancien : null,
+        'ancien_prix_texte' => $remise ? prix_fcfa($ancien) : null,
+        'remise_pct'        => $remise ? (int) round((1 - $prix / $ancien) * 100) : null,
+        'en_stock'          => (int) ($row['product_stock'] ?? 1) > 0,
+    ];
+}
+
+// ─── Liste filtrée (page catégorie) ────────────────────────────────
+const CATALOGUE_ETATS = ['neuf', 'reconditionne', 'occasion'];
+const CATALOGUE_PAR_PAGE_CHOIX = [40, 80, 100];
+const CATALOGUE_TRIS = [
+    'ventes'    => 'vendus DESC, p.product_id DESC',
+    'prix_asc'  => 'p.product_price ASC, p.product_id ASC',
+    'prix_desc' => 'p.product_price DESC, p.product_id ASC',
+    'recent'    => 'p.product_created_at DESC, p.product_id DESC',
+    'nom'       => 'p.product_title ASC, p.product_id ASC',
+];
+
+/** Filtres lus sans confiance : tout ce qui est illisible est écarté ou ramené à une valeur sûre. */
+function catalogue_filtres_propres(array $f) {
+    $entiers = fn($v) => array_values(array_unique(array_filter(array_map('intval', (array) $v), fn($n) => $n > 0)));
+    $nombre = fn($v) => (is_numeric($v) && (int) $v >= 0) ? (int) $v : null;
+    $attributs = [];
+    foreach ((array) ($f['attributs'] ?? []) as $nom => $valeurs) {
+        $valeurs = array_values(array_filter(array_map(fn($v) => mb_substr((string) $v, 0, 80), (array) $valeurs), 'strlen'));
+        if ($valeurs && is_string($nom) && $nom !== '') $attributs[mb_substr($nom, 0, 40)] = $valeurs;
+    }
+    $par_page = (int) ($f['par_page'] ?? 40);
+    return [
+        'ids'       => $entiers($f['ids'] ?? []),
+        'q'         => trim(mb_substr((string) ($f['q'] ?? ''), 0, 80)),
+        'marques'   => $entiers($f['marques'] ?? []),
+        'etats'     => array_values(array_intersect(CATALOGUE_ETATS, (array) ($f['etats'] ?? []))),
+        'attributs' => $attributs,
+        'prix_min'  => $nombre($f['prix_min'] ?? null),
+        'prix_max'  => $nombre($f['prix_max'] ?? null),
+        'dispo'     => !empty($f['dispo']),
+        'tri'       => isset(CATALOGUE_TRIS[$f['tri'] ?? '']) ? $f['tri'] : 'ventes',
+        'page'      => max(1, (int) ($f['page'] ?? 1)),
+        'par_page'  => in_array($par_page, CATALOGUE_PAR_PAGE_CHOIX, true) ? $par_page : 40,
+    ];
+}
+
+/**
+ * WHERE préparé pour des filtres propres. $sauf écarte un groupe pour compter
+ * ses propres cases : 'marques', 'etats', 'prix', 'attributs' (tous) ou 'attr:<nom>'.
+ * @return array{0: string, 1: string, 2: array}
+ */
+function catalogue_where(array $f, $sauf = null) {
+    $where = []; $types = ''; $params = [];
+    $dans = function ($colonne, array $valeurs, $type) use (&$where, &$types, &$params) {
+        $where[] = "$colonne IN (" . implode(',', array_fill(0, count($valeurs), '?')) . ')';
+        $types .= str_repeat($type, count($valeurs));
+        array_push($params, ...$valeurs);
+    };
+    if ($f['ids']) $dans('p.product_cat', $f['ids'], 'i');
+    if ($f['q'] !== '') {
+        $where[] = '(p.product_keywords LIKE ? OR p.product_title LIKE ?)';
+        $types .= 'ss';
+        $params[] = '%' . $f['q'] . '%';
+        $params[] = '%' . $f['q'] . '%';
+    }
+    if ($f['marques'] && $sauf !== 'marques') $dans('p.product_brand', $f['marques'], 'i');
+    if ($f['etats'] && $sauf !== 'etats') $dans('p.product_condition', $f['etats'], 's');
+    if ($sauf !== 'attributs') {
+        foreach ($f['attributs'] as $nom => $valeurs) {
+            if ($sauf === "attr:$nom") continue;
+            $where[] = 'EXISTS (SELECT 1 FROM product_attributes a WHERE a.product_id = p.product_id AND a.nom = ? AND a.valeur IN ('
+                . implode(',', array_fill(0, count($valeurs), '?')) . '))';
+            $types .= 's' . str_repeat('s', count($valeurs));
+            array_push($params, $nom, ...$valeurs);
+        }
+    }
+    if ($sauf !== 'prix') {
+        if ($f['prix_min'] !== null) { $where[] = 'p.product_price >= ?'; $types .= 'i'; $params[] = $f['prix_min']; }
+        if ($f['prix_max'] !== null) { $where[] = 'p.product_price <= ?'; $types .= 'i'; $params[] = $f['prix_max']; }
+    }
+    if ($f['dispo']) $where[] = 'p.product_stock > 0';
+    return [$where ? 'WHERE ' . implode(' AND ', $where) : '', $types, $params];
+}
+
+function catalogue_requete($conn, $sql, $types, array $params) {
+    $stmt = mysqli_prepare($conn, $sql);
+    if ($params) mysqli_stmt_bind_param($stmt, $types, ...$params);
+    mysqli_stmt_execute($stmt);
+    return mysqli_fetch_all(mysqli_stmt_get_result($stmt), MYSQLI_ASSOC);
+}
+
+/**
+ * Produits filtrés, triés et paginés, avec les compteurs de chaque filtre.
+ * Deux cases d'un même groupe s'additionnent (OU), deux groupes se restreignent (ET) ;
+ * les compteurs d'un groupe ignorent ses propres cases.
+ */
+function catalogue_filtrer($conn, array $filtres) {
+    $f = catalogue_filtres_propres($filtres);
+
+    [$w, $t, $p] = catalogue_where($f);
+    $total = (int) catalogue_requete($conn, "SELECT COUNT(*) AS n FROM products p $w", $t, $p)[0]['n'];
+    $pages = max(1, (int) ceil($total / $f['par_page']));
+    $page = min($f['page'], $pages);
+
+    $ordre = CATALOGUE_TRIS[$f['tri']];
+    $lignes = catalogue_requete($conn, "SELECT p.*, c.cat_title, b.brand_title, COALESCE(v.vendus, 0) AS vendus
+            FROM products p
+            LEFT JOIN categories c ON c.cat_id = p.product_cat
+            LEFT JOIN brands b ON b.brand_id = p.product_brand
+            LEFT JOIN (SELECT pid, SUM(p_qty) AS vendus FROM customer_order GROUP BY pid) v ON v.pid = p.product_id
+            $w ORDER BY $ordre LIMIT ?, ?", $t . 'ii', array_merge($p, [($page - 1) * $f['par_page'], $f['par_page']]));
+
+    [$w, $t, $p] = catalogue_where($f, 'marques');
+    $marques = array_map(fn($r) => ['id' => (int) $r['brand_id'], 'nom' => $r['brand_title'], 'nb' => (int) $r['nb']],
+        catalogue_requete($conn, "SELECT b.brand_id, b.brand_title, COUNT(*) AS nb FROM products p JOIN brands b ON b.brand_id = p.product_brand $w GROUP BY b.brand_id ORDER BY b.brand_title", $t, $p));
+
+    [$w, $t, $p] = catalogue_where($f, 'etats');
+    $etats = array_map(fn($r) => ['valeur' => $r['product_condition'], 'nb' => (int) $r['nb']],
+        catalogue_requete($conn, "SELECT p.product_condition, COUNT(*) AS nb FROM products p $w GROUP BY p.product_condition ORDER BY p.product_condition", $t, $p));
+
+    [$w, $t, $p] = catalogue_where($f, 'attributs');
+    $noms = array_column(catalogue_requete($conn, "SELECT DISTINCT a.nom FROM products p JOIN product_attributes a ON a.product_id = p.product_id $w ORDER BY a.nom", $t, $p), 'nom');
+    $attributs = [];
+    foreach ($noms as $nom) {
+        [$w, $t, $p] = catalogue_where($f, "attr:$nom");
+        $w = ($w === '' ? 'WHERE ' : "$w AND ") . 'a.nom = ?';
+        $attributs[$nom] = array_map(fn($r) => ['valeur' => $r['valeur'], 'nb' => (int) $r['nb']],
+            catalogue_requete($conn, "SELECT a.valeur, COUNT(DISTINCT p.product_id) AS nb FROM products p JOIN product_attributes a ON a.product_id = p.product_id $w GROUP BY a.valeur ORDER BY a.valeur", $t . 's', array_merge($p, [$nom])));
+    }
+
+    [$w, $t, $p] = catalogue_where($f, 'prix');
+    $bornes = catalogue_requete($conn, "SELECT COALESCE(MIN(p.product_price), 0) AS min, COALESCE(MAX(p.product_price), 0) AS max FROM products p $w", $t, $p)[0];
+
+    return [
+        'items'    => array_map('catalogue_formater', $lignes),
+        'total'    => $total,
+        'page'     => $page,
+        'pages'    => $pages,
+        'par_page' => $f['par_page'],
+        'facettes' => [
+            'marques'   => $marques,
+            'etats'     => $etats,
+            'attributs' => $attributs,
+            'prix'      => ['min' => (int) $bornes['min'], 'max' => (int) $bornes['max']],
+        ],
     ];
 }
 
