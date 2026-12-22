@@ -68,7 +68,7 @@ $id_ancienne = $conn->insert_id;
 $conn->query("INSERT INTO commande_lignes (commande_id, product_id, titre, prix_unitaire, quantite) VALUES ($id_ancienne, 9402, 'Test suivi B', 20000, 3)");
 verifier(commande_changer_statut($conn, $id_ancienne, 'annulee'), "une ancienne commande peut être annulée");
 verifier($stock(9402) === $avant, "sans remettre un stock qui n'avait jamais été retiré");
-verifier((int) $conn->query("SELECT COUNT(*) FROM commandes WHERE reference NOT LIKE 'VLT-%' AND reference NOT LIKE 'TEST-%' AND stock_preleve = 1")->fetch_row()[0] === 0, "les commandes reprises de l'ancien site sont marquées « stock non prélevé »");
+verifier((int) $conn->query("SELECT COUNT(*) FROM commandes WHERE reference NOT LIKE 'VLT-%' AND reference NOT LIKE 'JUT-%' AND reference NOT LIKE 'TEST-%' AND stock_preleve = 1")->fetch_row()[0] === 0, "les commandes reprises de l'ancien site sont marquées « stock non prélevé »");
 
 echo "Fuseau horaire" . PHP_EOL;
 $ecart = abs((int) $conn->query("SELECT UNIX_TIMESTAMP(NOW())")->fetch_row()[0] - time());

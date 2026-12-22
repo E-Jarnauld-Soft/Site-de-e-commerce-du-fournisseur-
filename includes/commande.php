@@ -138,7 +138,7 @@ function commande_passer($conn, $uid, array $choix) {
     if (!$c['panier']['lignes']) $erreurs['panier'] = 'Votre panier est vide.';
     if ($erreurs) return ['ok' => false, 'erreurs' => $erreurs];
 
-    $reference = 'VLT-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(3)));
+    $reference = 'JUT-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(3)));
     $zone_id = $c['mode_livraison'] === 'domicile' ? ($c['zone']['id'] ?? null) : null;
     $relais_id = $c['relais']['id'] ?? null;
     // Commande à payer d'avance (Mobile Money, 3 fois, acompte) : elle attend le paiement,

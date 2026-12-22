@@ -347,7 +347,7 @@ function catalogue_fiche($conn, $id) {
     $avis = array_map(fn($r) => [
             'note'   => (int) $r['note'],
             'texte'  => $r['texte'],
-            'auteur' => $r['first_name'] !== null ? $r['first_name'] . ' ' . mb_substr((string) $r['last_name'], 0, 1) . '.' : 'Client Volta',
+            'auteur' => $r['first_name'] !== null ? $r['first_name'] . ' ' . mb_substr((string) $r['last_name'], 0, 1) . '.' : 'Client JU TECH',
             'date'   => substr($r['cree_le'], 0, 10),
         ],
         catalogue_requete($conn, 'SELECT a.note, a.texte, a.cree_le, u.first_name, u.last_name FROM avis a LEFT JOIN user_info u ON u.user_id = a.user_id WHERE a.product_id = ? ORDER BY a.cree_le DESC, a.id DESC', 'i', [$id]));

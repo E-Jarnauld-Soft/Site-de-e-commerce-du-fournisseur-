@@ -65,8 +65,8 @@ INSERT IGNORE INTO zones_livraison (ville, quartier, frais, delai_jours) VALUES
  ('Yaoundé', 'Mvan', 1500, 2), ('Yaoundé', 'Omnisport', 1500, 2);
 
 INSERT IGNORE INTO points_relais (ville, nom, adresse, horaires) VALUES
- ('Douala', 'Volta Akwa', 'Boulevard de la Liberté, face à la poste', '10 h – 19 h, du lundi au samedi'),
- ('Yaoundé', 'Volta Bastos', 'Rue Joseph Mballa Eloumden, près de l''ambassade de Chine', '10 h – 19 h, du lundi au samedi');
+ ('Douala', 'JU TECH Akwa', 'Boulevard de la Liberté, face à la poste', '10 h – 19 h, du lundi au samedi'),
+ ('Yaoundé', 'JU TECH Bastos', 'Rue Joseph Mballa Eloumden, près de l''ambassade de Chine', '10 h – 19 h, du lundi au samedi');
 
 -- Reprise des anciennes commandes : p_price y est le montant de la ligne (prix × quantité).
 INSERT IGNORE INTO commandes (reference, uid, statut, nom, telephone, mode_livraison, mode_paiement, sous_total, total, cree_le)

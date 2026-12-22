@@ -11,7 +11,7 @@ page_debut(['titre' => 'Créer un compte', 'classe' => 'page-interieure']);
 ?>
 		<section class="page page--etroite">
 			<header class="page__tete">
-				<p class="pastille"><span class="pastille__point" aria-hidden="true"></span>Bienvenue chez Volta</p>
+				<p class="pastille"><span class="pastille__point" aria-hidden="true"></span>Bienvenue chez JU TECH</p>
 				<h1 class="titre-section">Créer votre <span class="accent">compte</span></h1>
 				<p class="page__intro">Suivez vos commandes, retrouvez votre panier sur tous vos appareils et profitez de la garantie 12 mois.</p>
 			</header>

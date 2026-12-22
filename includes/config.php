@@ -12,14 +12,14 @@ const VOLTA_WHATSAPP = '';
 function volta_lien_whatsapp(array $produit, $adresse, $numero = VOLTA_WHATSAPP) {
     $chiffres = preg_replace('/\D+/', '', (string) $numero);
     if ($chiffres === '') return null;
-    $message = "Bonjour Volta, je souhaite commander : {$produit['titre']} à {$produit['prix_texte']}.\n$adresse";
+    $message = "Bonjour JU TECH, je souhaite commander : {$produit['titre']} à {$produit['prix_texte']}.\n$adresse";
     return 'https://wa.me/' . $chiffres . '?text=' . rawurlencode($message);
 }
 
 /** Lien WhatsApp de contact (sans produit), ou null tant qu'aucun numéro n'est réglé. */
 function volta_lien_contact($numero = VOLTA_WHATSAPP) {
     $chiffres = preg_replace('/\D+/', '', (string) $numero);
-    return $chiffres === '' ? null : 'https://wa.me/' . $chiffres . '?text=' . rawurlencode('Bonjour Volta, ');
+    return $chiffres === '' ? null : 'https://wa.me/' . $chiffres . '?text=' . rawurlencode('Bonjour JU TECH, ');
 }
 
 /** Numéro WhatsApp lisible, ex. « 6 99 00 00 00 » pour 237699000000. */

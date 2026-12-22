@@ -118,7 +118,7 @@
 	}
 	function entete(n) {
 		if (etat.vue === 'tout') return ['Tous nos produits', pluriel(n) + ' dans tous les rayons'];
-		if (etat.vue === 'nouveautes') return ['Nouveautés', 'Les derniers produits arrivés chez Volta'];
+		if (etat.vue === 'nouveautes') return ['Nouveautés', 'Les derniers produits arrivés chez JU TECH'];
 		if (etat.vue === 'favoris') return ['Mes favoris', n ? pluriel(n) + ' mis de côté' : 'Touchez le cœur d\'un produit pour le retrouver ici'];
 		return ['Pour vous', 'Les produits que nos clients commandent le plus'];
 	}

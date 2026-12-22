@@ -27,7 +27,7 @@ foreach ($emails as $i => $em) {
 }
 $uid = $uids[0];
 $zone = (int) $conn->query("SELECT id FROM zones_livraison WHERE ville = 'Douala' AND quartier = 'Bonamoussadi'")->fetch_row()[0];
-$relais = (int) $conn->query("SELECT id FROM points_relais WHERE nom = 'Volta Akwa'")->fetch_row()[0];
+$relais = (int) $conn->query("SELECT id FROM points_relais WHERE nom = 'JU TECH Akwa'")->fetch_row()[0];
 $domicile = ['mode_livraison' => 'domicile', 'zone_id' => $zone, 'mode_paiement' => 'livraison'];
 $contact = ['nom' => 'Awa Test', 'telephone' => '+237 677 00 00 00', 'repere' => 'Derrière la pharmacie'];
 
@@ -87,7 +87,7 @@ verifier($r['ok'] === false && isset($r['erreurs']['nom'], $r['erreurs']['teleph
 $r = commande_passer($conn, $uid, ['mode_livraison' => 'domicile', 'zone_id' => 999999, 'mode_paiement' => 'livraison'] + $contact);
 verifier($r['ok'] === false && panier_nombre($conn, $uid) === 2, "quartier inconnu : refus, le panier reste intact");
 $r = commande_passer($conn, $uid, $domicile + $contact + ['total' => 1]);
-verifier($r['ok'] === true && preg_match('/^VLT-\d{6}-[0-9A-F]{6}$/', $r['reference']) === 1, "la commande est passée avec une référence VLT-…");
+verifier($r['ok'] === true && preg_match('/^JUT-\d{6}-[0-9A-F]{6}$/', $r['reference']) === 1, "la commande est passée avec une référence VLT-…");
 verifier($r['total'] === 60000, "le total est celui du serveur (60 000, livraison offerte)");
 verifier(panier_nombre($conn, $uid) === 0, "le panier est vidé");
 verifier((int) $conn->query("SELECT product_stock FROM products WHERE product_id = 9201")->fetch_row()[0] === 3, "le stock baisse de 2 (5 → 3)");

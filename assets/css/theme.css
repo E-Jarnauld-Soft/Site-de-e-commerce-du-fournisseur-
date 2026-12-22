@@ -125,6 +125,10 @@ main { max-width: var(--largeur); margin: 0 auto; padding: 0 var(--marge) 96px; 
 }
 .logo__nom small { display: block; margin-top: 3px; font-size: 10px; font-weight: 700; letter-spacing: .18em; color: var(--cta); }
 .logo--clair { color: #fff; }
+/* Logo JU TECH SARL (image d'origine, non retouchée) */
+.logo__image { display: block; width: auto; height: 90px; }
+.logo--pied { justify-self: start; align-self: start; width: fit-content; padding: 8px 12px; border-radius: 14px; background: #fff; }   /* le noir et le bleu du logo restent lisibles sur le fond nuit */
+.logo--pied .logo__image { height: 64px; }
 
 .recherche { flex: 1 1 auto; display: flex; align-items: center; height: 48px; min-width: 0; overflow: hidden; background: #fff; border: 2px solid var(--accent); border-radius: 12px; }
 .recherche input { flex: 1 1 auto; min-width: 0; height: 100%; padding: 0 16px; border: 0; background: transparent; outline: none; font-size: 14.5px; }
@@ -895,6 +899,7 @@ details[open] > .menu-volet__lien svg { transform: none; }
 	.entete__menu { display: inline-flex; width: 44px; height: 44px; }
 	.logo { font-size: 23px; margin-right: auto; }
 	.logo__marque { width: 32px; height: 32px; font-size: 17px; }
+	.logo__image { height: 52px; }
 	.recherche { order: 3; flex-basis: 100%; height: 44px; }
 	.recherche input { font-size: 13.5px; }
 	.recherche__bouton { padding: 0 14px; }

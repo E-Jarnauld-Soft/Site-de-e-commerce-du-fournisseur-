@@ -13,7 +13,7 @@
 	$img = fn($chemin) => 'assets/prod_images/' . $chemin;
 	page_debut(['classe' => 'page-accueil']);
 ?>
-		<h1 class="visuellement-cache">Volta, votre boutique en ligne au Cameroun</h1>
+		<h1 class="visuellement-cache">JU TECH SARL, votre boutique en ligne au Cameroun</h1>
 		<section class="accueil-haut" aria-label="À la une">
 			<div class="carrousel" role="region" aria-roledescription="carrousel" aria-label="Offres du moment" data-carrousel>
 				<?php foreach (VOLTA_BANNIERES as $i => $b): ?>

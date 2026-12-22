@@ -48,8 +48,8 @@ function icone($nom, $taille = 20) {
 
 function page_debut(array $o = []) {
     global $conn;
-    $titre = isset($o['titre']) ? $o['titre'] . ' — Volta' : 'Volta — Votre boutique en ligne au Cameroun';
-    $description = $o['description'] ?? 'Volta : téléphones, électroménager, informatique, maison, beauté et mode. Livraison rapide, paiement Mobile Money.';
+    $titre = isset($o['titre']) ? $o['titre'] . ' — JU TECH' : 'JU TECH SARL — Votre boutique en ligne au Cameroun';
+    $description = $o['description'] ?? 'JU TECH SARL : téléphones, électroménager, informatique, maison, beauté et mode. Livraison rapide, paiement Mobile Money.';
     $client = client_connecte();
     $nb_panier = $client ? panier_nombre($conn, $client['id']) : 0;
     $rayons = catalogue_rayons($conn);
@@ -71,7 +71,7 @@ function page_debut(array $o = []) {
 	<meta name="description" content="<?= e($description) ?>">
 	<meta name="csrf" content="<?= e(csrf_jeton()) ?>">
 	<meta name="theme-color" content="#0A1F44">
-	<link rel="icon" href="assets/images/fav.png">
+	<link rel="icon" href="assets/img/logo/jutech-icone.png">
 	<link rel="preconnect" href="https://fonts.googleapis.com">
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
@@ -95,7 +95,7 @@ function page_debut(array $o = []) {
 	<header class="entete" id="entete">
 		<div class="boite entete__ligne">
 			<button type="button" class="icone-bouton entete__menu" data-ouvrir-menu aria-controls="menu-catalogue" aria-expanded="false" aria-label="Ouvrir le catalogue"><?= icone('menu', 24) ?></button>
-			<a href="index.php" class="logo" aria-label="Volta Cameroun, accueil"><span class="logo__marque" aria-hidden="true">V</span><span class="logo__nom">Volta<small>CAMEROUN</small></span></a>
+			<a href="index.php" class="logo" aria-label="JU TECH SARL, accueil"><img class="logo__image" src="assets/img/logo/jutech-logo.png" alt="JU TECH SARL" width="136" height="90"></a>
 
 			<form class="recherche" id="form-recherche" action="categorie.php" method="get" role="search">
 				<label for="q" class="visuellement-cache">Rechercher un produit ou une marque</label>
@@ -203,12 +203,12 @@ function page_fin(array $scripts = []) {
 	<footer class="pied">
 		<div class="boite pied__grille">
 			<div>
-				<a href="index.php" class="logo logo--clair" aria-label="Volta Cameroun, accueil"><span class="logo__marque" aria-hidden="true">V</span><span class="logo__nom">Volta<small>CAMEROUN</small></span></a>
+				<a href="index.php" class="logo logo--pied" aria-label="JU TECH SARL, accueil"><img class="logo__image" src="assets/img/logo/jutech-logo.png" alt="JU TECH SARL" width="136" height="90"></a>
 				<p class="pied__texte">Électroménager, téléphones, électronique, maison, mode et beauté. Livrés chez vous, payés à la livraison.</p>
 				<p class="paiements"><span class="paiements__om">Orange Money</span><span class="paiements__mtn">MTN MoMo</span><span>Espèces</span></p>
 			</div>
 			<div>
-				<h2 class="pied__titre">Acheter sur Volta</h2>
+				<h2 class="pied__titre">Acheter chez JU TECH</h2>
 				<a href="index.php#deals">Super deals</a>
 				<a href="index.php?vue=nouveautes#catalogue">Nouveautés</a>
 				<a href="categorie.php">Tout le catalogue</a>
@@ -228,7 +228,7 @@ function page_fin(array $scripts = []) {
 				<span><?= icone('camion', 14) ?> Douala, Yaoundé et 10 villes</span>
 			</div>
 		</div>
-		<p class="pied__bas">© <?= date('Y') ?> Volta Cameroun · Conditions générales de vente · Confidentialité</p>
+		<p class="pied__bas">© <?= date('Y') ?> JU TECH SARL · Conditions générales de vente · Confidentialité</p>
 	</footer>
 
 	<?php if ($whatsapp): ?>

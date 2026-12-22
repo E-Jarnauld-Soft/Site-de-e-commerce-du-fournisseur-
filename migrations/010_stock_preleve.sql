@@ -4,4 +4,4 @@
 -- Rejouable. Sans ce marqueur, annuler une ancienne commande ajouterait du stock fictif.
 -- ════════════════════════════════════════════════════════════════
 ALTER TABLE commandes ADD COLUMN IF NOT EXISTS stock_preleve TINYINT NOT NULL DEFAULT 1;
-UPDATE commandes SET stock_preleve = 0 WHERE reference NOT LIKE 'VLT-%';
+UPDATE commandes SET stock_preleve = 0 WHERE reference NOT LIKE 'VLT-%' AND reference NOT LIKE 'JUT-%';
