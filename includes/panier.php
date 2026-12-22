@@ -62,36 +62,107 @@ function panier_nombre($conn, $uid) {
     return (int) $stmt->get_result()->fetch_assoc()['n'];
 }
 
-/** @return array{lignes: array, total: int, total_texte: string, nombre: int} */
-function panier_contenu($conn, $uid) {
+const PANIER_SEUIL_LIVRAISON_OFFERTE = 50000;
+
+/**
+ * Contenu du panier, prix toujours relus dans products.
+ * $code : code promo gardé en session ; il est revalidé ici à chaque calcul.
+ * @return array{lignes: array, sous_total: int, economies: int, remise_code: int, code: ?string,
+ *               total: int, total_texte: string, nombre: int, livraison_offerte: bool, reste_pour_livraison_offerte: int}
+ */
+function panier_contenu($conn, $uid, $code = null) {
     $uid = (int) $uid;
     $stmt = $conn->prepare(
-        'SELECT p.product_id, p.product_title, p.product_price, p.product_image, c.qty
+        'SELECT p.product_id, p.product_title, p.product_price, p.product_old_price, p.product_image, p.product_stock, c.qty
          FROM cart c JOIN products p ON p.product_id = c.p_id
          WHERE c.user_id = ? ORDER BY c.id'
     );
     $stmt->bind_param('i', $uid);
     $stmt->execute();
     $lignes = [];
-    $total = 0;
+    $sous_total = 0;
+    $economies = 0;
     $nombre = 0;
     foreach ($stmt->get_result()->fetch_all(MYSQLI_ASSOC) as $r) {
         $qte = panier_borner_quantite($r['qty']);
-        $sous_total = (int) $r['product_price'] * $qte;
+        $prix = (int) $r['product_price'];
+        $ancien = (int) ($r['product_old_price'] ?? 0) > $prix ? (int) $r['product_old_price'] : null;
+        $ligne_total = $prix * $qte;
         $lignes[] = [
             'id' => (int) $r['product_id'],
             'titre' => $r['product_title'],
             'image' => 'assets/prod_images/' . $r['product_image'],
-            'prix' => (int) $r['product_price'],
-            'prix_texte' => prix_fcfa($r['product_price']),
+            'prix' => $prix,
+            'prix_texte' => prix_fcfa($prix),
+            'ancien_total_texte' => $ancien ? prix_fcfa($ancien * $qte) : null,
+            'en_stock' => (int) $r['product_stock'] > 0,
             'quantite' => $qte,
-            'sous_total' => $sous_total,
-            'sous_total_texte' => prix_fcfa($sous_total),
+            'sous_total' => $ligne_total,
+            'sous_total_texte' => prix_fcfa($ligne_total),
         ];
-        $total += $sous_total;
+        $sous_total += $ligne_total;
+        if ($ancien) $economies += ($ancien - $prix) * $qte;
         $nombre += $qte;
     }
-    return ['lignes' => $lignes, 'total' => $total, 'total_texte' => prix_fcfa($total), 'nombre' => $nombre];
+
+    $promo = $code !== null ? panier_verifier_code($conn, (string) $code, $sous_total) : null;
+    $remise = 0;
+    if ($promo && $promo['ok']) {
+        $remise = $promo['type'] === 'pourcent' ? (int) round($sous_total * $promo['valeur'] / 100) : $promo['valeur'];
+        $remise = min($remise, $sous_total);
+    }
+    $total = max(0, $sous_total - $remise);
+
+    return [
+        'lignes' => $lignes,
+        'nombre' => $nombre,
+        'sous_total' => $sous_total,
+        'sous_total_texte' => prix_fcfa($sous_total),
+        'economies' => $economies,
+        'economies_texte' => prix_fcfa($economies),
+        'remise_code' => $remise,
+        'remise_code_texte' => prix_fcfa($remise),
+        'code' => $remise > 0 ? $promo['code'] : null,
+        'total' => $total,
+        'total_texte' => prix_fcfa($total),
+        'livraison_offerte' => $sous_total > 0 && $total >= PANIER_SEUIL_LIVRAISON_OFFERTE,
+        'reste_pour_livraison_offerte' => max(0, PANIER_SEUIL_LIVRAISON_OFFERTE - $total),
+        'seuil_livraison_offerte' => PANIER_SEUIL_LIVRAISON_OFFERTE,
+    ];
+}
+
+/** Normalise un code saisi : majuscules, sans espaces, 30 caractères au plus. */
+function panier_normaliser_code($code) {
+    return mb_substr(strtoupper(preg_replace('/\s+/', '', (string) $code)), 0, 30);
+}
+
+/**
+ * Valide un code pour un sous-total donné.
+ * @return array{ok: bool, message: string, code: ?string, type?: string, valeur?: int}
+ */
+function panier_verifier_code($conn, $code, $sous_total) {
+    $code = panier_normaliser_code($code);
+    $stmt = $conn->prepare('SELECT code, type, valeur, minimum, debut, fin, actif FROM codes_promo WHERE code = ?');
+    $stmt->bind_param('s', $code);
+    $stmt->execute();
+    $c = $stmt->get_result()->fetch_assoc();
+    $maintenant = date('Y-m-d H:i:s');
+    if (!$c || !(int) $c['actif'] || ($c['debut'] !== null && $c['debut'] > $maintenant)) {
+        return ['ok' => false, 'message' => 'Code inconnu', 'code' => null];
+    }
+    if ($c['fin'] !== null && $c['fin'] < $maintenant) {
+        return ['ok' => false, 'message' => 'Ce code a expiré', 'code' => null];
+    }
+    if ((int) $sous_total < (int) $c['minimum']) {
+        return ['ok' => false, 'message' => "Ce code demande un panier d'au moins " . prix_fcfa($c['minimum']), 'code' => null];
+    }
+    return ['ok' => true, 'message' => 'Code ' . $c['code'] . ' appliqué', 'code' => $c['code'], 'type' => $c['type'], 'valeur' => (int) $c['valeur']];
+}
+
+/** Vérifie un code saisi par le client sur son panier actuel (la page le garde ensuite en session). */
+function panier_appliquer_code($conn, $uid, $code) {
+    $r = panier_verifier_code($conn, $code, panier_contenu($conn, $uid)['sous_total']);
+    return ['ok' => $r['ok'], 'message' => $r['message'], 'code' => $r['code']];
 }
 
 /**

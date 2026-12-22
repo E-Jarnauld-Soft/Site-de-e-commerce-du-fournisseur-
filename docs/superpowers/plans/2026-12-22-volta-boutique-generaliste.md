@@ -282,6 +282,21 @@ Chacun sera découpé en tâches de la même forme (test, échec, code, succès,
   - un code expiré est refusé ;
   - un code recalculé ne descend jamais sous 0.
 
+#### Découpage (22/12/2026)
+
+**Tâche 3.1 : migration 006, calculs du panier, codes promo**
+- `panier_contenu($conn, $uid, ?string $code = null)` : la page et l'API passent le code gardé en session (`$_SESSION['code_promo']`), la fonction le revalide. Champs ajoutés : `sous_total`, `economies`, `remise_code`, `code`, `total` (= sous-total − remise, ≥ 0), `livraison_offerte`, `reste_pour_livraison_offerte`, et `en_stock` + `ancien_prix` par ligne.
+- `panier_appliquer_code($conn, $uid, string $code): array{ok, message, code}` : majuscules, espaces retirés ; inconnu, inactif ou pas encore commencé → « Code inconnu ».
+- Codes de démonstration : `BIENVENUE10` (10 %), `VOLTA5000` (5 000 FCFA dès 50 000), `NOEL2025` (expiré).
+- Commit « Panier : codes promo, économies, livraison offerte (migration 006) ».
+
+**Tâche 3.2 : page panier et volet « Ajouté au panier »**
+- API : `action=code {code}`, `action=retirer_code`, `ajouter` renvoie aussi `ajoute` (la ligne) et `suggestions` (2 produits de `catalogue_lies` en stock).
+- Page `panier.php` à la maquette : bandeau de livraison offerte avec jauge, lignes (lien fiche, « Mettre de côté » → favoris, « Retirer »), code promo, récapitulatif.
+- Volet latéral à l'ajout, sur toutes les pages (`commun.js`).
+- Tests HTTP `tests/parcours_panier.sh` : inscription d'un client de test, ajout avec quantité, code, volet ; nettoyage à la fin.
+- Commit « Panier : page à la maquette et volet d'ajout (écran 6) ».
+
 ### Lot 4 : commande
 - **Migration 007 :**
   - `zones_livraison(id, ville VARCHAR(60), quartier VARCHAR(80), frais INT, delai_jours TINYINT, active TINYINT, UNIQUE(ville, quartier))` ;
